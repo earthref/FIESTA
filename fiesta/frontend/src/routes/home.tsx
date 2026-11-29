@@ -14,6 +14,7 @@ import { useNodeConfig } from "../lib/config";
 import { sanitizeHtml } from "../lib/sanitize";
 import { searchPath } from "../lib/search-state";
 import type { HomeCard, HomeNews, NodeConfig, SearchPage } from "../lib/types";
+import { usePhone } from "../lib/use-media-query";
 import { cx } from "../lib/utils";
 import { type PluginHomeCard, pluginHomeCards, pluginResourceCards } from "../plugins";
 
@@ -218,6 +219,9 @@ export function NewsItem({
 
 export function HomePage() {
   const { data: config } = useNodeConfig();
+  // Phones: the quick launch cards one above another and the recent
+  // contributions as cards (side by side and as a grid they ran off the screen).
+  const phone = usePhone();
 
   const recent = useQuery({
     queryKey: ["search", "contribution", "", "recent-7"],
@@ -281,7 +285,10 @@ export function HomePage() {
               legacy's full-width "Poles / View" tiny cards, with their icons,
               side by side when a node has several */}
           {launchCards(config).length > 0 && (
-            <div className="flex gap-[0.875em]" style={{ marginTop: "0.875em" }}>
+            <div
+              className="flex flex-col gap-[0.875em] sm:flex-row"
+              style={{ marginTop: "0.875em" }}
+            >
               {launchCards(config).map((card) => (
                 <div key={card.key} className="min-w-0 flex-1">
                   <IconButton
@@ -311,7 +318,11 @@ export function HomePage() {
           {recent.data && (
             <>
               <div className="overflow-x-auto" style={{ margin: "1em 0" }}>
-                <SummaryGrid level={contributionLevel} hits={recent.data.results} />
+                <SummaryGrid
+                  level={contributionLevel}
+                  hits={recent.data.results}
+                  stacked={phone && "brief"}
+                />
               </div>
               <IconButton
                 variant="wide"

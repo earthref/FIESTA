@@ -95,6 +95,7 @@ import type {
   SearchResult,
   SearchScope,
 } from "../lib/types";
+import { useCompact, usePhone } from "../lib/use-media-query";
 import {
   cx,
   facetTitle,
@@ -546,6 +547,14 @@ export function SearchPage(props: SearchPageProps) {
   // loaded row at once (Edge "page isn't responding"). So it is measured
   // when the page is ready, and again whenever the content above it changes
   // height (the web font arriving, a banner), as well as on a window resize.
+  //
+  // Phones and portrait tablets (`compact`, <1024px) stack the page instead:
+  // the filters slide in from the left, and the region is the viewport under
+  // the top bar, so once the controls above it scroll away the results fill
+  // the screen (a phone's footer follows the region; a tablet's, fixed,
+  // is subtracted).
+  const compact = useCompact();
+  const phone = usePhone();
   const regionRef = useRef<HTMLDivElement>(null);
   const [regionHeight, setRegionHeight] = useState<string>();
   const pageReady = !!(config && level && saved.ready);
@@ -553,6 +562,10 @@ export function SearchPage(props: SearchPageProps) {
     if (!pageReady) return;
     const update = () => {
       if (!regionRef.current) return;
+      if (compact) {
+        setRegionHeight("max(360px, calc(100dvh - 4em - 1px - var(--footer-h, 0px)))");
+        return;
+      }
       const top = Math.round(regionRef.current.getBoundingClientRect().top + window.scrollY);
       setRegionHeight(`max(300px, calc(100vh - ${top}px - var(--footer-h, 48px) - 31px))`);
     };
@@ -566,7 +579,7 @@ export function SearchPage(props: SearchPageProps) {
       window.removeEventListener("resize", update);
       observer.disconnect();
     };
-  }, [pageReady]);
+  }, [pageReady, compact]);
 
   const setSearch = (next: {
     q?: string;
@@ -1177,7 +1190,33 @@ export function SearchPage(props: SearchPageProps) {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSearch({ q: input.trim() });
+    // A phone's keyboard covers the results until the input lets go.
+    if (compact && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
+
+  // The compact filter drawer: closed on a wider viewport and by Escape
+  // (unless a filter's modal is open over it, which Escape closes first).
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useEffect(() => {
+    if (!compact) setFiltersOpen(false);
+  }, [compact]);
+  useEffect(() => {
+    if (!filtersOpen || filterModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFiltersOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [filtersOpen, filterModal]);
+  // The open level's tab, scrolled into a compact tab strip's view.
+  const levelTabsRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the level changes
+  useEffect(() => {
+    if (!compact) return;
+    const strip = levelTabsRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (strip && tab) strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
+  }, [compact, level?.name, pageReady]);
 
   if (!config || !level || !saved.ready) return <PageSpinner />;
 
@@ -1528,6 +1567,52 @@ export function SearchPage(props: SearchPageProps) {
     );
   };
 
+  // Legacy `<color> ui dropdown label`: node-colored pill with a caret. In
+  // the sub-tab bar its auto left margin pushes it right, with Download
+  // Results after it (an inline `margin` shorthand would override an
+  // `ml-auto` class); in the compact toolbar it fills the row.
+  const sortControl = (
+    <SortSelect
+      id="sort-select"
+      label="Sort results"
+      value={sort}
+      options={sortOptions}
+      onChange={(next) => setSearch({ sort: next })}
+      fill={phone}
+      className={compact ? (phone ? "min-w-0 flex-1" : "ml-auto") : "self-center"}
+      style={compact ? undefined : { margin: privateKey ? "0 1rem 0 auto" : "0 0 0 auto" }}
+    />
+  );
+  // Download Results, in the sort dropdown's node-colored pill: hidden when
+  // searching a private_key (legacy); only its icon in the compact toolbar.
+  const downloadButton = !privateKey && (
+    <button
+      type="button"
+      disabled={!anyResults}
+      title={anyResults ? (compact ? "Download Results" : undefined) : "No results to download"}
+      aria-label={compact ? "Download Results" : undefined}
+      onClick={() => setDownloadOpen(true)}
+      className="flex shrink-0 items-center self-center whitespace-nowrap bg-node font-bold text-white enabled:cursor-pointer enabled:hover:bg-node-dark focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node focus-visible:ring-offset-1 disabled:cursor-default disabled:opacity-45"
+      style={{
+        margin: compact ? 0 : "0 1rem 0 0.5em",
+        padding: compact ? "0.5em 0.7em" : "0.5em",
+        fontSize: "0.92857143rem",
+        lineHeight: "1em",
+        borderRadius: "0.28571429rem",
+      }}
+    >
+      <Icon
+        name="download"
+        style={{
+          width: "0.857rem",
+          height: "0.857rem",
+          marginRight: compact ? undefined : "0.4em",
+        }}
+      />
+      {!compact && "Download Results"}
+    </button>
+  );
+
   const page = (
     <div className="fiesta-search">
       {saved.missing && (
@@ -1538,7 +1623,22 @@ export function SearchPage(props: SearchPageProps) {
         </div>
       )}
       {/* Level tabs: Semantic tabular menu (bottom border only; grey active tab) */}
-      <div className="flex flex-wrap items-end" style={{ borderBottom: `1px solid ${TAB_BORDER}` }}>
+      {/* Compact: one row that scrolls sideways (wrapped, the six levels
+      took four rows on a phone). */}
+      <div
+        ref={levelTabsRef}
+        className={cx(
+          "flex items-end",
+          compact ? "overflow-x-auto overflow-y-hidden [scrollbar-width:none]" : "flex-wrap",
+        )}
+        // A scrolling strip clips its tabs' -1px bottom margin, so its line is
+        // an inset shadow they paint over instead of a border they overlap.
+        style={
+          compact
+            ? { boxShadow: `inset 0 -1px 0 ${TAB_BORDER}` }
+            : { borderBottom: `1px solid ${TAB_BORDER}` }
+        }
+      >
         {levels.map((entry, index) => {
           const active = entry.name === level.name;
           const count = countQueries[index]?.data?.total;
@@ -1547,11 +1647,15 @@ export function SearchPage(props: SearchPageProps) {
               key={entry.name}
               type="button"
               onClick={() => openLevel(entry)}
+              aria-current={active || undefined}
               className={cx(
-                "flex items-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node",
+                "flex shrink-0 items-center whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-node",
                 !active && "cursor-pointer hover:text-node-ink-strong",
               )}
-              style={tabItemStyle(active, false, ACTIVE_TAB_BG)}
+              style={{
+                ...tabItemStyle(active, false, ACTIVE_TAB_BG),
+                ...(compact && { paddingLeft: "1em", paddingRight: "1em", marginBottom: 0 }),
+              }}
             >
               {entry.name}
               <CountLabel>{count === undefined ? "…" : formatNumber(count)}</CountLabel>
@@ -1559,7 +1663,10 @@ export function SearchPage(props: SearchPageProps) {
           );
         })}
         {user && (
-          <div className="ml-auto flex items-center self-center" style={{ paddingRight: 0 }}>
+          <div
+            className="ml-auto flex shrink-0 items-center self-center"
+            style={{ paddingLeft: compact ? "0.5em" : undefined, paddingRight: 0 }}
+          >
             {readOnlyReason(config) ? (
               // A read-only (data-source mode) node shows it disabled, with why.
               // biome-ignore lint/a11y/useSemanticElements: a disabled link has no href to give an <a>
@@ -1601,18 +1708,26 @@ export function SearchPage(props: SearchPageProps) {
       >
         <div className="flex w-full flex-wrap">
           {/* Labeled fluid action input */}
+          {/* Compact: the box takes its own row, and its label and buttons
+          keep only their icons (with their words, the input had no width
+          left on a phone). */}
           <form
             onSubmit={onSubmit}
-            className="flex min-w-64"
-            style={{ padding: "1em", paddingBottom: 0, flex: 1 }}
+            className={cx("flex", compact ? "w-full min-w-0" : "min-w-64")}
+            style={{
+              padding: compact ? "0.75em" : "1em",
+              paddingBottom: 0,
+              flex: compact ? "1 1 100%" : 1,
+            }}
           >
             <label
               htmlFor="search-input"
+              title={compact ? `Search ${config.key}` : undefined}
               className="flex items-center whitespace-nowrap rounded-l-sm bg-node font-bold text-white"
               style={{ fontSize: "1rem", padding: "0.78571429em 0.833em", lineHeight: "1em" }}
             >
-              <Icon name="search" style={{ marginRight: "0.75em" }} />
-              Search {config.key}
+              <Icon name="search" style={compact ? undefined : { marginRight: "0.75em" }} />
+              <span className={compact ? "sr-only" : undefined}>Search {config.key}</span>
             </label>
             <input
               id="search-input"
@@ -1634,21 +1749,23 @@ export function SearchPage(props: SearchPageProps) {
             <button
               type="submit"
               disabled={!input.trim() && !q}
+              aria-label={compact ? "Search" : undefined}
               className="flex items-center whitespace-nowrap bg-surface disabled:cursor-default disabled:opacity-45"
               style={{
                 ...basicButtonStyle("var(--er-inverse)"),
                 borderRadius: 0,
                 fontSize: "1rem",
-                padding: "0.78571429em 1.5em",
+                padding: compact ? "0.78571429em 0.9em" : "0.78571429em 1.5em",
                 lineHeight: "1em",
               }}
             >
-              <Icon name="search" style={buttonIconStyle} />
-              Search
+              <Icon name="search" style={compact ? undefined : buttonIconStyle} />
+              {!compact && "Search"}
             </button>
             <button
               type="button"
               disabled={!input && !q}
+              aria-label={compact ? "Clear" : undefined}
               onClick={() => {
                 setInput("");
                 setSearch({ q: "" });
@@ -1658,38 +1775,47 @@ export function SearchPage(props: SearchPageProps) {
                 ...basicButtonStyle("var(--er-inverse)"),
                 borderRadius: "0 0.28571429rem 0.28571429rem 0",
                 fontSize: "1rem",
-                padding: "0.78571429em 1.5em",
+                padding: compact ? "0.78571429em 0.9em" : "0.78571429em 1.5em",
                 lineHeight: "1em",
                 marginLeft: -1,
               }}
             >
-              <Icon name="remove-circle" style={buttonIconStyle} />
-              Clear
+              <Icon name="remove-circle" style={compact ? undefined : buttonIconStyle} />
+              {!compact && "Clear"}
             </button>
           </form>
           {/* Quick launch (node YAML `search.quick_launch`): the main views
           beside the search box, as basic buttons on its line height; the
           open view's button is hidden. */}
           {launchViews.length > 0 && (
+            // Compact: a row of smaller buttons under the box, scrolling
+            // sideways rather than wrapping.
             <nav
               aria-label="Quick launch"
-              className="flex flex-wrap items-start self-start"
-              style={{ margin: "1em 1em 0 0", gap: "0.5em" }}
+              className={cx(
+                "flex items-start",
+                compact ? "w-full overflow-x-auto [scrollbar-width:none]" : "flex-wrap self-start",
+              )}
+              style={{
+                margin: compact ? 0 : "1em 1em 0 0",
+                padding: compact ? "0.5em 0.75em 0" : 0,
+                gap: "0.5em",
+              }}
             >
               {launchViews.map((view) => (
                 <button
                   key={view.name}
                   type="button"
                   onClick={() => launch(view)}
-                  className="flex cursor-pointer items-center whitespace-nowrap bg-surface hover:bg-node-soft"
+                  className="flex shrink-0 cursor-pointer items-center whitespace-nowrap bg-surface hover:bg-node-soft"
                   style={{
                     ...basicButtonStyle("var(--node-ink)"),
-                    fontSize: "1rem",
-                    padding: "0.78571429em 1.5em",
+                    fontSize: compact ? "0.92857143rem" : "1rem",
+                    padding: compact ? "0.6em 1em" : "0.78571429em 1.5em",
                     lineHeight: "1em",
                     // The search box's height (its input's, which Search and
                     // Clear stretch to), not the 36px the padding gives.
-                    minHeight: "2.71428571rem",
+                    minHeight: compact ? undefined : "2.71428571rem",
                   }}
                 >
                   <Icon name={view.icon} style={buttonIconStyle} />
@@ -1720,18 +1846,50 @@ export function SearchPage(props: SearchPageProps) {
             width: "100%",
           }}
         >
-          {/* Sidebar: fixed 220px (legacy 275px; the filters' controls are in modals) */}
-          <div className="flex h-full flex-col" style={{ width: 220, flexShrink: 0 }}>
+          {/* Sidebar: fixed 220px (legacy 275px; the filters' controls are in
+          modals). Compact: the same panel as a drawer from the left, opened
+          by the toolbar's Filters button, over a backdrop that closes it. */}
+          {compact && filtersOpen && (
+            <button
+              type="button"
+              aria-label="Close filters"
+              tabIndex={-1}
+              onClick={() => setFiltersOpen(false)}
+              className="fixed inset-0 z-50 cursor-default bg-black/40"
+            />
+          )}
+          <aside
+            id="search-filters"
+            aria-label="Filters"
+            className={cx(
+              "flex flex-col",
+              compact
+                ? cx(
+                    "fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-200",
+                    filtersOpen ? "translate-x-0" : "invisible -translate-x-full",
+                  )
+                : "h-full",
+            )}
+            style={
+              compact
+                ? { width: "min(320px, 88vw)", background: SEGMENT_BG }
+                : { width: 220, flexShrink: 0 }
+            }
+          >
             <div
               className="flex items-end"
               style={{
                 borderBottom: `1px solid ${TAB_BORDER}`,
                 paddingLeft: "1em",
+                paddingTop: compact ? "0.75em" : undefined,
                 fontSize: "0.92857143rem",
               }}
             >
               <span style={tabItemStyle(true, true, ACTIVE_TAB_BG)}>Filters</span>
-              <span className="ml-auto self-center" style={{ padding: "0 1em" }}>
+              <span
+                className="ml-auto flex items-center self-center"
+                style={{ padding: compact ? "0 0.5em 0 1em" : "0 1em", gap: "0.25em" }}
+              >
                 <button
                   type="button"
                   onClick={clearFilters}
@@ -1742,6 +1900,16 @@ export function SearchPage(props: SearchPageProps) {
                   <Icon name="remove-circle" style={buttonIconStyle} />
                   Clear Filters
                 </button>
+                {compact && (
+                  <button
+                    type="button"
+                    aria-label="Close filters"
+                    onClick={() => setFiltersOpen(false)}
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm text-ink-muted hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node"
+                  >
+                    <Icon name="close" style={{ width: "1.1rem", height: "1.1rem" }} />
+                  </button>
+                )}
               </span>
             </div>
             {/* Find a filter by name (new in FIESTA: a filter per data-model column). */}
@@ -1822,13 +1990,48 @@ export function SearchPage(props: SearchPageProps) {
                 </>
               )}
             </div>
-          </div>
+          </aside>
 
           {/* Results pane */}
           <div className="flex h-full min-w-0 flex-1 flex-col">
+            {/* Compact toolbar over the sub-tabs: the Filters drawer's button
+            (dotted while any filter is on), the sort pill (filling the rest of a
+            phone's row), and Download Results as its icon. */}
+            {compact && (
+              <div
+                className="flex items-center"
+                style={{ gap: "0.5em", padding: "0 0.75em 0.75em", fontSize: "0.92857143rem" }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  aria-controls="search-filters"
+                  onClick={() => setFiltersOpen(true)}
+                  className="relative flex shrink-0 cursor-pointer items-center whitespace-nowrap bg-surface hover:bg-node-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node"
+                  style={{
+                    ...basicButtonStyle("var(--node-ink)"),
+                    padding: "0.5em 0.85em",
+                    lineHeight: "1em",
+                  }}
+                >
+                  <Icon name="filter" style={buttonIconStyle} />
+                  Filters
+                  {clearActive && (
+                    <span
+                      className="ml-1.5 inline-block h-2 w-2 rounded-full bg-node"
+                      title="Filters are on"
+                    >
+                      <span className="sr-only">(on)</span>
+                    </span>
+                  )}
+                </button>
+                {sortControl}
+                {downloadButton}
+              </div>
+            )}
             {/* Sub-tab bar (small tabular; white active tab) + sort dropdown */}
             <div
-              className="flex items-end"
+              className={cx("flex items-end", compact && "overflow-x-auto [scrollbar-width:none]")}
               style={{ borderBottom: `1px solid ${TAB_BORDER}`, fontSize: "0.92857143rem" }}
             >
               {subTabs.map((tab) => {
@@ -1839,7 +2042,7 @@ export function SearchPage(props: SearchPageProps) {
                     type="button"
                     onClick={() => setView(tab.name)}
                     className={cx(
-                      "flex items-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node",
+                      "flex shrink-0 items-center whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node",
                       !active && "cursor-pointer hover:text-node-ink-strong",
                     )}
                     style={tabItemStyle(active, true)}
@@ -1854,49 +2057,16 @@ export function SearchPage(props: SearchPageProps) {
                   </button>
                 );
               })}
-              {/* Legacy `<color> ui dropdown label`: node-colored pill with a caret */}
-              <SortSelect
-                id="sort-select"
-                label="Sort results"
-                value={sort}
-                options={sortOptions}
-                onChange={(next) => setSearch({ sort: next })}
-                className="self-center"
-                // Auto left margin pushes it right, with Download Results after
-                // it. (An inline `margin` shorthand would override an `ml-auto`
-                // class.)
-                style={{ margin: privateKey ? "0 1rem 0 auto" : "0 0 0 auto" }}
-              />
-              {/* Download Results, in the sort dropdown's node-colored pill:
-              hidden when searching a private_key (legacy) */}
-              {!privateKey && (
-                <button
-                  type="button"
-                  disabled={!anyResults}
-                  title={anyResults ? undefined : "No results to download"}
-                  onClick={() => setDownloadOpen(true)}
-                  className="flex items-center self-center whitespace-nowrap bg-node font-bold text-white enabled:cursor-pointer enabled:hover:bg-node-dark focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node focus-visible:ring-offset-1 disabled:cursor-default disabled:opacity-45"
-                  style={{
-                    margin: "0 1rem 0 0.5em",
-                    padding: "0.5em",
-                    fontSize: "0.92857143rem",
-                    lineHeight: "1em",
-                    borderRadius: "0.28571429rem",
-                  }}
-                >
-                  <Icon
-                    name="download"
-                    style={{ width: "0.857rem", height: "0.857rem", marginRight: "0.4em" }}
-                  />
-                  Download Results
-                </button>
-              )}
+              {!compact && sortControl}
+              {!compact && downloadButton}
             </div>
-
             {activeTab?.name === "Map" ? (
               <div
                 className="min-h-0 flex-1 bg-surface"
-                style={{ borderLeft: `1px solid ${TAB_BORDER}`, padding: "0 1em" }}
+                style={{
+                  borderLeft: compact ? "none" : `1px solid ${TAB_BORDER}`,
+                  padding: "0 1em",
+                }}
               >
                 <SearchMap
                   level={level}
@@ -1916,7 +2086,10 @@ export function SearchPage(props: SearchPageProps) {
               <div
                 ref={scrollerRef}
                 className="flex-1 overflow-y-scroll bg-surface"
-                style={{ borderLeft: `1px solid ${TAB_BORDER}`, padding: "0 1em" }}
+                style={{
+                  borderLeft: compact ? "none" : `1px solid ${TAB_BORDER}`,
+                  padding: "0 1em",
+                }}
               >
                 {results.error && <ErrorMessage error={results.error} className="my-3" />}
 
@@ -1938,6 +2111,7 @@ export function SearchPage(props: SearchPageProps) {
                           level={level}
                           hits={paged.items}
                           privateKey={privateKey}
+                          stacked={phone}
                           sort={gridSort}
                           onSort={onGridSort}
                           filterMenu={columnFilterMenu}

@@ -380,6 +380,16 @@ rebuild reproduces these exactly (see `fiesta/frontend/src/routes/search.tsx`,
 - **Expanded content**: `div.content` inline `{fontSize:small; paddingBottom:0}` (`:873-878`). Contains reference HTML, abstract (`marginTop:0.5em`), keywords/tags, Crossref count, and a **history table** `ui very basic compact collapsing table` with headers Download/MagIC Link/DOI/Version/Data Model/Date/Contributor (`:967-988`). In dev, an extra `ui compact red table` of developer tasks (`:1169`).
 - **Open/close caret buttons** (`:1327-1348`): two `ui grey icon button accordion-button` (down caret / up caret). CSS `.accordion-button { display:none; width:10em; height:1.5em; padding:0.25em; position:relative; margin:1em auto -2.5em; z-index:1; border-top-left-radius:0; border-top-right-radius:0 }` (`less:23-33`) — a flat-topped grey tab centered, pulled up over the card bottom via negative margin. Shown/hidden on `mouseOver`/`mouseLeave` with 500ms timeouts, toggling which arrow shows based on active state (`:694-712`).
 
+### Phones and tablets (FIESTA decision, 2026-11-29)
+
+Legacy had no narrow layout: below about 1000px its search page ran off the screen sideways. FIESTA keeps everything above for ≥1024px and changes the page below that width (`useCompact`, the width where the mobile drawer replaces the top menu):
+- **Level tabs** stay on one row that scrolls sideways, with the open level scrolled into view (wrapped, the six MagIC levels took four rows on a phone).
+- **Search box** gets its own row. The "Search MagIC" label and the Search and Clear buttons show only their icons. The quick launch buttons go on a smaller row below that also scrolls sideways.
+- **Filters**: the 220px sidebar becomes a drawer that slides in from the left (up to 320px or 88% of the width, over a dimmed backdrop, with a close button; Escape closes it). A **Filters** button opens it from a toolbar over the sub-tabs, with a dot while any filter is on. The same toolbar holds the sort pill (on a phone it fills the rest of the row) and Download Results as its icon.
+- **Results region** is the viewport height under the top bar (minus the footer, which is fixed from 640px up). Once the controls above it scroll away, the results fill the screen.
+- **Phones (<640px)**: Summaries shows each record as a card instead of a row of columns. The record tile goes full width at its own height, then the Map, Plot and Download thumbnails side by side, then the other tiles two to a row (tiles 200px or wider span both columns, and empty ones are hidden). The column labels are screen-reader only, since every tile names itself. The home page's Recent Contributions uses the same cards without the other tiles, and its quick launch cards stack. Column sorting and the column filter menus are left out there: the sort pill and the Filters drawer remain.
+- **Chrome**: 1em side padding on phones (2em at ≥640px). The node title runs to two lines at 22px instead of being cut to one at 28px. On touch screens, text boxes and selects use 16px type, so iOS Safari doesn't zoom in when one is focused.
+
 ---
 
 ## 2. DATA MODEL BROWSER

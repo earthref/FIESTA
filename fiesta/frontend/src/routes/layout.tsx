@@ -117,7 +117,7 @@ export function RootLayout() {
             {/* Every page uses the legacy `.full-width` layout variant (padding 0 2em). */}
             <NodeHeader />
             {!portal && <NodeMenu />}
-            <main className="clear-both w-full px-[2em] pt-[1.25em] lg:pt-0">
+            <main className="clear-both w-full px-[1em] pt-[1.25em] sm:px-[2em] lg:pt-0">
               <Outlet />
             </main>
           </div>

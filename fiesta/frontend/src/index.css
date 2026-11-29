@@ -83,6 +83,17 @@
   a {
     color: var(--node-ink);
   }
+
+  /* Touch screens: text boxes at 16px, the size under which iOS Safari
+     zooms the page in on focus (and leaves it zoomed) — 14px search boxes
+     did that on every phone. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    select,
+    textarea {
+      font-size: max(16px, 1em) !important;
+    }
+  }
 }
 
 /* Admin-authored HTML (content pages): the browser defaults Tailwind's
