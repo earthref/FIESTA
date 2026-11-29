@@ -14,6 +14,7 @@ export function SortSelect<T extends string>({
   onChange,
   className,
   style,
+  fill = false,
 }: {
   id: string;
   /** Screen-reader label (the pill shows only the chosen option). */
@@ -23,6 +24,8 @@ export function SortSelect<T extends string>({
   onChange: (value: T) => void;
   className?: string;
   style?: CSSProperties;
+  /** Fill the wrapper's width (a phone toolbar), cutting a long label short. */
+  fill?: boolean;
 }) {
   return (
     <span className={`relative inline-block ${className ?? ""}`} style={style}>
@@ -41,6 +44,7 @@ export function SortSelect<T extends string>({
           fontSize: "0.92857143rem",
           lineHeight: "1em",
           borderRadius: "0.28571429rem",
+          ...(fill && { width: "100%", textOverflow: "ellipsis" }),
         }}
       >
         {options.map((option) => (

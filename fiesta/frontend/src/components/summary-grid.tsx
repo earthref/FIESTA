@@ -160,7 +160,10 @@ function HeaderCell({
  * page arrives: a placeholder row), and `onRange` hears the rendered indexes
  * so their pages can be fetched. With `onOpen` a row is clickable: it
  * highlights and opens its record. `selectedIndex` highlights a row chosen
- * elsewhere (a map's point) instead, and scrolls it into view.
+ * elsewhere (a map's point) instead, and scrolls it into view. `stacked`
+ * (phones) shows each record as a card instead of a row of columns: its
+ * record tile, then its thumbnails, then the other tiles under their labels
+ * (`"brief"`: without them, for a short list such as the home page's).
  */
 export function SummaryGrid({
   level,
@@ -176,6 +179,7 @@ export function SummaryGrid({
   onOpen,
   onRange,
   selectedIndex,
+  stacked = false,
 }: {
   level: SearchLevel;
   hits: (SearchResult | undefined)[];
@@ -194,12 +198,17 @@ export function SummaryGrid({
   /** The highlighted row, controlled by the caller (scrolled into view when
    * it changes and is not already). */
   selectedIndex?: number;
+  stacked?: boolean | "brief";
 }) {
   const columns = level.columns ?? [];
   // The row last opened, highlighted (a new search replaces the records).
   const [selected, setSelected] = useState<SearchResult | null>(null);
   // A row with a thumbnail tile is its 105px cap tall; otherwise one line.
-  const estimate = columns.some((c) => c.cell === "map" || c.cell === "plot") ? 129 : 41;
+  const estimate = stacked
+    ? 320
+    : columns.some((c) => c.cell === "map" || c.cell === "plot")
+      ? 129
+      : 41;
   const { startRef, indexes, measure, padTop, padBottom, scrollToIndex } = useVirtualRows({
     count: hits.length,
     scrollRef,
@@ -236,6 +245,26 @@ export function SummaryGrid({
     </tr>
   );
   const width = columns.reduce((total, column) => total + column.width + 2 * GAP, 0);
+  if (stacked) {
+    return (
+      <StackedGrid
+        level={level}
+        columns={columns}
+        hits={hits}
+        privateKey={privateKey}
+        footer={footer}
+        estimate={estimate}
+        startRef={startRef}
+        indexes={indexes}
+        measure={measure}
+        padTop={padTop}
+        padBottom={padBottom}
+        onOpen={onOpen && open}
+        isSelected={isSelected}
+        brief={stacked === "brief"}
+      />
+    );
+  }
   return (
     <>
       <table
@@ -339,6 +368,154 @@ export function SummaryGrid({
                     </div>
                   </td>
                 ))}
+              </tr>
+            );
+          })}
+          {padBottom > 0 && spacer(padBottom)}
+        </tbody>
+      </table>
+      {footer}
+    </>
+  );
+}
+
+/** Thumbnail tiles, side by side under a stacked card's record tile. */
+const THUMBNAIL_CELLS = new Set(["map", "plot", "download"]);
+
+/** SummaryGrid's phone layout: one card per record (see SummaryGrid). */
+function StackedGrid({
+  level,
+  columns,
+  hits,
+  privateKey,
+  footer,
+  estimate,
+  startRef,
+  indexes,
+  measure,
+  padTop,
+  padBottom,
+  onOpen,
+  isSelected,
+  brief,
+}: {
+  level: SearchLevel;
+  columns: GridColumn[];
+  hits: (SearchResult | undefined)[];
+  privateKey?: string;
+  footer?: ReactNode;
+  estimate: number;
+  startRef: ReturnType<typeof useVirtualRows>["startRef"];
+  indexes: number[];
+  measure: ReturnType<typeof useVirtualRows>["measure"];
+  padTop: number;
+  padBottom: number;
+  onOpen?: (doc: SearchResult, index: number) => void;
+  isSelected: (doc: SearchResult, index: number) => boolean;
+  brief: boolean;
+}) {
+  const records = columns.filter((column) => column.cell === "record");
+  const thumbnails = columns.filter((column) => THUMBNAIL_CELLS.has(column.cell));
+  const others = brief
+    ? []
+    : columns.filter((column) => column.cell !== "record" && !THUMBNAIL_CELLS.has(column.cell));
+  const cell = (column: GridColumn, doc: SearchResult) => (
+    <SummaryCell column={column} doc={doc} level={level} privateKey={privateKey} />
+  );
+  const spacer = (height: number, ref?: typeof startRef) => (
+    <tr ref={ref}>
+      <td style={{ height, padding: 0 }} />
+    </tr>
+  );
+  return (
+    <>
+      <table
+        className="w-full text-[13px]"
+        style={{ borderCollapse: "separate", borderSpacing: 0, lineHeight: "16px" }}
+      >
+        <tbody>
+          {spacer(padTop, startRef)}
+          {indexes.map((index) => {
+            const doc = hits[index];
+            const divider = index < hits.length - 1 || footer ? BORDER : undefined;
+            const tdStyle: CSSProperties = { padding: "0.85em 1em", borderBottom: divider };
+            if (!doc) {
+              return (
+                <tr key={`loading-${index}`} data-index={index} ref={measure} aria-busy="true">
+                  <td style={{ ...tdStyle, height: estimate / 2 }}>
+                    {records[0] && <SkeletonCell column={records[0]} row={index} index={0} />}
+                  </td>
+                </tr>
+              );
+            }
+            const selected = isSelected(doc, index);
+            return (
+              <tr
+                key={`${contributionId(doc) ?? "hit"}-${index}`}
+                data-index={index}
+                ref={measure}
+                tabIndex={onOpen ? 0 : undefined}
+                aria-selected={onOpen ? selected : undefined}
+                onClick={onOpen && ((event) => isRowClick(event) && onOpen(doc, index))}
+                onKeyDown={
+                  onOpen &&
+                  ((event) => {
+                    if (event.key === "Enter" && event.target === event.currentTarget) {
+                      onOpen(doc, index);
+                    }
+                  })
+                }
+                className={cx(
+                  onOpen &&
+                    "cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-node",
+                  selected && "bg-node-soft",
+                )}
+              >
+                <td style={tdStyle}>
+                  {records.map((column) => (
+                    // The tile's column width and row height (inline, for
+                    // the grid) give way to the card's width and its text.
+                    <div
+                      key={column.key}
+                      className="mb-2 [&>*]:h-auto! [&>*]:w-full! [&>*]:max-w-none! [&>*]:min-w-0!"
+                    >
+                      {cell(column, doc)}
+                    </div>
+                  ))}
+                  {thumbnails.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-2">
+                      {thumbnails.map((column) => (
+                        <div
+                          key={column.key}
+                          className="[&:has(>div:empty)]:hidden"
+                          style={{ width: Math.min(column.width, 100) }}
+                        >
+                          <div style={{ maxHeight: 105, overflow: "hidden" }}>
+                            {cell(column, doc)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* The other tiles, two to a row (they head themselves, so their
+                  column labels are for screen readers); an empty one is hidden. */}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                    {others.map((column) => (
+                      <div
+                        key={column.key}
+                        className={cx(
+                          "min-w-0 [&:has(>dd:empty)]:hidden",
+                          column.width >= 200 && "col-span-2",
+                        )}
+                      >
+                        <dt className="sr-only">{column.label}</dt>
+                        <dd className="m-0" style={{ maxHeight: 105, overflow: "hidden" }}>
+                          {cell(column, doc)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </td>
               </tr>
             );
           })}

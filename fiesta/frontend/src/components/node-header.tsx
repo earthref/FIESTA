@@ -57,7 +57,7 @@ export function NodeHeader() {
 
   return (
     // Legacy `.full-width` layout variant (padding 0 2em) frames the header too.
-    <div className="w-full px-[2em]">
+    <div className="w-full px-[1em] sm:px-[2em]">
       <div>
         {portal
           ? // The portal home's fireworks logo in the letter-logo's 1.5em square.
@@ -87,15 +87,17 @@ export function NodeHeader() {
           "block min-w-0 overflow-hidden focus-visible:outline-hidden",
           undefined, // named by its headings
           <>
+            {/* Phones: a smaller title on up to two lines (the long node
+            names were cut to a word); the subtitle on one. */}
             <h1
-              className="m-0 truncate font-bold text-ink"
-              style={{ fontSize: "2rem", lineHeight: "1.28571429em" }}
+              className="m-0 line-clamp-2 text-[1.375rem] font-bold text-ink sm:line-clamp-1 sm:text-[2rem]"
+              style={{ lineHeight: "1.28571429em" }}
             >
               {config?.title}
             </h1>
             <h4
-              className="m-0 line-clamp-2 font-bold text-ink"
-              style={{ fontSize: "1.07142857rem", lineHeight: "1.28571429em" }}
+              className="m-0 line-clamp-1 text-[0.92857143rem] font-bold text-ink sm:line-clamp-2 sm:text-[1.07142857rem]"
+              style={{ lineHeight: "1.28571429em" }}
             >
               {config?.subtitle}
             </h4>
