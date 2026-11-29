@@ -5,7 +5,7 @@ registrations, production access, and product judgement calls. A "you'll need to
 set X" said in chat and not written here is lost by the next session.
 Maintained by `/operator-todo`. Never put a secret VALUE here, only its name.
 
-Last updated: 2026-11-24
+Last updated: 2026-11-29
 
 ## A — Decisions
 
@@ -188,6 +188,32 @@ Last updated: 2026-11-24
       References grid sorted by MagIC, rows with a count above 1. Versions whose parent is
       missing from the legacy index (9595, 8065, 8011, 7551 here) were imported unlinked
       by design.
+
+## 2026-11-29 — Old earthref.org Oracle account password expired
+
+Every Perl page on `https://earthref.org/` (the home page, `/ERDA/…`, `/GERMRD/…`)
+answers HTTP 200 with `Can't connect to database: ORA-28001: the password has
+expired`. The database is up, but the account the CGI app connects as has passed its
+profile's `PASSWORD_LIFE_TIME`.
+
+- [ ] **Reset the CGI app's Oracle password** (needs DBA access on the old Oracle
+      host; the account name and password live in the Perl app's DBI config, not in any
+      FIESTA repo). As a DBA: `ALTER USER <app_user> IDENTIFIED BY "<current
+      password>";` keeps the app's config unchanged (if the profile refuses the reuse,
+      set a new password and update the config). So it does not expire again, give the
+      account a profile with no expiry: `CREATE PROFILE cgi_app LIMIT
+      PASSWORD_LIFE_TIME UNLIMITED;` then `ALTER USER <app_user> PROFILE cgi_app;`.
+      Check with `SELECT username, account_status, expiry_date FROM dba_users WHERE
+      username = '<APP_USER>';` (want `OPEN`, no expiry date), then load
+      `https://earthref.org/ERDA/1/`.
+- [ ] **Until it is fixed, don't run the crawlers with a refresh.** The scheduled
+      ERDA and RD syncs are harmless: ERDA's `legacy.sync` is disabled, and a normal run
+      finds no new ids on the error page. RD reads its cached pages. But
+      `configurations/sources/erda.py --refresh-all` would mark every cached record as
+      not live (records are left alone, but their first-seen times are reset).
+      `configurations/sources/rd.py --refresh` would overwrite the cached GERMRD pages
+      with the error page. "ERDA large files into S3" (section A) downloads from the old
+      site and waits for this fix too.
 
 ## 2026-11-20 — MagIC 3.0 pole reliability columns (MagIC issue #634)
 
