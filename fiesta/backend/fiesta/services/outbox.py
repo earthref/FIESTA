@@ -37,7 +37,7 @@ from fiesta.db.models import Contribution, Outbox, Revision, User
 from fiesta.db.session import get_sessionmaker
 from fiesta.domain.parse import ParseError, parse_text
 from fiesta.search.client import get_opensearch
-from fiesta.search.documents import delete_contribution_docs
+from fiesta.search.documents import delete_contribution_docs, set_contribution_reference
 from fiesta.search.index import ensure_index
 from fiesta.services import references
 from fiesta.services.contributions import (
@@ -372,6 +372,13 @@ async def process(node, claimed: Claim) -> str:
         if removed:
             await ensure_index(client, node.search_index)
             await delete_contribution_docs(client, node.search_index, contribution.id)
+            return "completed" if await finish(node, claimed) else "lost"
+        if claimed.kind == "reference":
+            # Only the publication metadata, set on the docs already indexed.
+            if reference is not None:
+                await set_contribution_reference(
+                    client, node.search_index, contribution.id, reference
+                )
             return "completed" if await finish(node, claimed) else "lost"
         entry = revision.snapshot["files"][revision.snapshot["canonical"]]
         parsed, parse_error = await read_parsed(node, entry)

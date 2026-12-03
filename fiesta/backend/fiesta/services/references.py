@@ -590,7 +590,7 @@ async def update_contributions(references: dict[str, dict]) -> int:
     from fiesta.nodeconfig import get_deployment
     from fiesta.search.client import get_opensearch
     from fiesta.search.documents import set_contribution_reference
-    from fiesta.services.revisions import enqueue
+    from fiesta.services.revisions import enqueue, event_pending
 
     updated = 0
     for node in get_deployment().node_list:
@@ -615,13 +615,24 @@ async def update_contributions(references: dict[str, dict]) -> int:
                     )
                     updated += 1
                 except Exception as exc:
+                    # A queued reindex (or reference event) reads the reference
+                    # afresh; otherwise the outbox retries only this update (a
+                    # `reference` event), never a whole reindex (MagIC 16798's
+                    # took 46 minutes).
+                    if await event_pending(
+                        session, contribution, ("process", "index", "reference")
+                    ):
+                        what = "the pending event"
+                    else:
+                        what = "a reference event"
+                        enqueue(session, contribution, kind="reference")
                     logger.warning(
-                        "reference of %s/%s left to a reindex: %s",
+                        "reference of %s/%s left to %s: %s",
                         node.node.slug,
                         contribution.id,
+                        what,
                         exc,
                     )
-                    enqueue(session, contribution, kind="index")
             await session.commit()
     return updated
 

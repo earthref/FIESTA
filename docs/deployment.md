@@ -179,6 +179,17 @@ again). `fiesta worker` no longer starts the outbox: before this the outbox ran
 as an unsupervised child of `fiesta worker`, so an OOM kill of a reindex took
 the job worker down with it and nothing restarted the outbox.
 
+Deletes and updates over a contribution's docs (the stale-doc prune, a
+deletion, workflow flags, a reference) run as OpenSearch server-side tasks
+(`wait_for_completion=false`) that the worker polls for up to 45 minutes, so
+no request times out while the work goes on. The OpenSearch user needs
+`cluster:monitor/task/get` for that; without it the worker logs a warning
+once and follows a delete by counting the docs it has left, and cannot confirm
+an update's result. Each indexing run stamps its docs with a generation
+(`summary.contribution._index_gen`, a keyword `fiesta init` / the worker map on
+an existing index) and then deletes the contribution's docs of any other
+generation, or none, so it never holds the set of a contribution's doc ids.
+
 ## Disaster recovery / migration
 
 Postgres backups and the revision bucket are both required. Restore the database

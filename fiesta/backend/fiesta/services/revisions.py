@@ -44,10 +44,37 @@ async def locked(session, contribution_id):
 
 
 def enqueue(session, contribution, kind="process"):
-    contribution.indexing_status = "pending"
+    """Queue outbox work on the contribution's head revision: `process`
+    (validate and index), `index`, or `reference` (only set the reference on
+    its search docs, which leaves `indexing_status` as it is)."""
+    if kind != "reference":
+        contribution.indexing_status = "pending"
     session.add(
         Outbox(contribution_id=contribution.id, revision_id=contribution.head_revision, kind=kind)
     )
+
+
+async def event_pending(session, contribution, kinds=("process", "index")) -> bool:
+    """Whether an event of KINDS on the contribution's head revision is queued
+    and not yet started (so it will read the contribution's state afresh):
+    incomplete, not given up, not under a live lease."""
+    from sqlalchemy import func, or_
+
+    from fiesta.settings import get_settings
+
+    found = await session.execute(
+        select(Outbox.id)
+        .where(
+            Outbox.contribution_id == contribution.id,
+            Outbox.revision_id.is_not_distinct_from(contribution.head_revision),
+            Outbox.kind.in_(kinds),
+            Outbox.completed_at.is_(None),
+            Outbox.attempts < get_settings().outbox_max_attempts,
+            or_(Outbox.locked_until.is_(None), Outbox.locked_until <= func.now()),
+        )
+        .limit(1)
+    )
+    return found.first() is not None
 
 
 async def snapshot_for(session, contribution):

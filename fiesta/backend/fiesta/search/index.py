@@ -118,6 +118,9 @@ INDEX_BODY = {
                                 "format": "strict_date_optional_time||epoch_millis",
                                 "ignore_malformed": True,
                             },
+                            # The indexing run that wrote the doc (see
+                            # fiesta.search.documents.GENERATION_FIELD).
+                            "_index_gen": {"type": "keyword"},
                         }
                     }
                 }
@@ -146,8 +149,25 @@ async def ensure_index(client: AsyncOpenSearch, index: str) -> None:
     # An existing index takes templates added since it was made (the
     # summary._interval ranges), once per process, so fields new docs bring
     # map as they should; the docs already in it need a `fiesta rebuild`.
-    templates = INDEX_BODY["mappings"]["dynamic_templates"]
-    await client.indices.put_mapping(index=index, body={"dynamic_templates": templates})
+    # So does summary.contribution._index_gen, mapped before a doc brings it (a
+    # keyword, never the dynamic text mapping); only that field, so an index
+    # made before another explicit field changed is not refused.
+    contribution = INDEX_BODY["mappings"]["properties"]["summary"]["properties"]["contribution"]
+    await client.indices.put_mapping(
+        index=index,
+        body={
+            "dynamic_templates": INDEX_BODY["mappings"]["dynamic_templates"],
+            "properties": {
+                "summary": {
+                    "properties": {
+                        "contribution": {
+                            "properties": {"_index_gen": contribution["properties"]["_index_gen"]}
+                        }
+                    }
+                }
+            },
+        },
+    )
     _templated.add(index)
 
 

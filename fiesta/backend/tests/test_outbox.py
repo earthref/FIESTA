@@ -398,3 +398,140 @@ async def test_child_process_runs_an_event_and_its_death_is_recorded(stack):
     finally:
         lane.close()
         await settle(node, [cid])
+
+
+async def count_docs(node, contribution_id, query=None):
+    from fiesta.search.client import get_opensearch
+
+    client = get_opensearch()
+    await client.indices.refresh(index=node.search_index)
+    body = {"query": query or {"term": {"summary.contribution.id": contribution_id}}}
+    return (await client.count(index=node.search_index, body=body))["count"]
+
+
+async def test_reference_failure_does_not_queue_a_second_reindex(stack, monkeypatch):
+    import uuid
+
+    from fiesta.db.models import Contribution, DoiReference, Outbox
+    from fiesta.db.session import get_sessionmaker
+    from fiesta.search import documents
+    from fiesta.services import outbox, references
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    doi = f"10.9999/OUTBOX-{uuid.uuid4().hex[:8]}".upper()
+    reference = {"doi": doi, "citation": "Outbox test reference"}
+    sessions = get_sessionmaker(node.node.slug)
+    async with sessions() as session:
+        contribution = await session.get(Contribution, cid)
+        original_doi = contribution.reference_doi
+        contribution.reference_doi = doi
+        session.add(DoiReference(doi=doi, status="ok", reference=reference))
+        await session.commit()
+
+    async def events():
+        async with sessions() as session:
+            return list(
+                (
+                    await session.execute(
+                        select(Outbox.kind).where(
+                            Outbox.contribution_id == cid, Outbox.completed_at.is_(None)
+                        )
+                    )
+                ).scalars()
+            )
+
+    real = documents.set_contribution_reference
+
+    async def unreachable(*args, **kwargs):
+        raise TimeoutError("update_by_query timed out")
+
+    try:
+        monkeypatch.setattr(documents, "set_contribution_reference", unreachable)
+        reindex = await add_event(node, cid)
+        await references.update_contributions({doi: reference})
+        assert await events() == ["index"], "the pending reindex reads the reference"
+        async with sessions() as session:
+            await session.execute(
+                update(Outbox).where(Outbox.id == reindex).values(completed_at=text("now()"))
+            )
+            await session.commit()
+        # Nothing pending: only the reference update is queued, once.
+        await references.update_contributions({doi: reference})
+        await references.update_contributions({doi: reference})
+        assert await events() == ["reference"]
+        assert (await contribution_row(node, cid)).indexing_status == "indexed"
+
+        monkeypatch.setattr(documents, "set_contribution_reference", real)
+        indexed = []
+        real_index = outbox.index_parsed
+
+        async def counted(*args, **kwargs):
+            indexed.append(1)
+            return await real_index(*args, **kwargs)
+
+        monkeypatch.setattr(outbox, "index_parsed", counted)
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 1, "failed": 0}
+        assert not indexed, "a reference event is not a reindex"
+        query = {
+            "bool": {
+                "filter": [
+                    {"term": {"summary.contribution.id": cid}},
+                    {"term": {"summary.contribution._reference.doi.raw": doi}},
+                ]
+            }
+        }
+        assert await count_docs(node, cid, query) == await count_docs(node, cid) > 0
+    finally:
+        async with sessions() as session:
+            contribution = await session.get(Contribution, cid)
+            contribution.reference_doi = original_doi
+            await session.delete(await session.get(DoiReference, doi))
+            await session.commit()
+        await settle(node, [cid])
+
+
+async def test_generation_prune_removes_only_stale_docs(stack):
+    from fiesta.search.client import get_opensearch
+    from fiesta.services import outbox
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    client = get_opensearch()
+    index = node.search_index
+    stranger = 990_000_000 + cid  # another contribution's doc, which no prune touches
+    try:
+        await add_event(node, cid)
+        assert (await outbox.drain(node, contribution_ids=[cid]))["failed"] == 0
+        current = await count_docs(node, cid)
+        assert current > 0
+        planted = {
+            # Written before generations: no _index_gen.
+            "legacy": {"type": "sites", "summary": {"contribution": {"id": cid}}},
+            "older-run": {
+                "type": "sites",
+                "summary": {"contribution": {"id": cid, "_index_gen": "an-older-run"}},
+            },
+            "stranger": {"type": "sites", "summary": {"contribution": {"id": stranger}}},
+        }
+        for name, doc in planted.items():
+            await client.index(index=index, id=f"outbox-test-{name}-{cid}", body=doc)
+        assert await count_docs(node, cid) == current + 2
+
+        await add_event(node, cid)
+        assert (await outbox.drain(node, contribution_ids=[cid]))["failed"] == 0
+        assert await count_docs(node, cid) == current
+        for name in ("legacy", "older-run"):
+            assert not await client.exists(index=index, id=f"outbox-test-{name}-{cid}")
+        assert await count_docs(node, stranger) == 1
+        # Every current doc carries the run's generation, and search hides it.
+        hits = (
+            await client.search(
+                index=index,
+                body={"query": {"term": {"summary.contribution.id": cid}}, "size": 1},
+            )
+        )["hits"]["hits"]
+        assert hits[0]["_source"]["summary"]["contribution"]["_index_gen"]
+    finally:
+        await client.delete(index=index, id=f"outbox-test-stranger-{cid}", ignore=(404,))
+        await settle(node, [cid])

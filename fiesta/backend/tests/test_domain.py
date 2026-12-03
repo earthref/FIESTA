@@ -1544,7 +1544,9 @@ def test_search_never_returns_private_keys():
 
     for query in (None, 'private_key:"00000000-0000-0000-0000-000000000000"', "basalt"):
         body = build_search_body(table="contribution", query=query)
-        assert body["_source"] == {"excludes": ["summary.contribution._private_key"]}
+        assert "summary.contribution._private_key" in body["_source"]["excludes"]
+        # The indexing run's generation is bookkeeping, never returned either.
+        assert "summary.contribution._index_gen" in body["_source"]["excludes"]
 
 
 def test_search_tokens_wildcards_and_radius():
