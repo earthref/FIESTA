@@ -1088,3 +1088,20 @@ created it, without a password, on the first record. The owner maps are in the
 - [ ] Approve per-node write freeze, final sync/reconciliation, traffic switch and
       rollback window. Disable legacy sync at cutover; preserve new FIESTA revisions
       if rolling back after accepting writes. See [storage-and-migration.md](storage-and-migration.md).
+
+## 2026-12-03 — The Labels workflow no longer starts (`check-labels` never reports)
+
+Since 2026-12-03 every run of `.github/workflows/labeler.yml` (`pull_request_target`) ends
+in `startup_failure` with no jobs ("This run likely failed because of a workflow file
+issue"), on every PR (#304, #306, the outbox-lease branch). The last success was
+2026-11-29, and the file is unchanged since 2026-11-14. The `CI` workflow (`pull_request`,
+also tag-pinned actions) still runs, and the repository's own Actions settings allow all
+actions with no SHA pinning. So the required `check-labels` check never reports, and a PR
+merges only when an admin decides to bypass it.
+
+- [ ] **Open a failed run's page** (e.g.
+      https://github.com/earthref/FIESTA/actions/runs/47050979315) for GitHub's own
+      reason, and check the **earthref organisation's Actions policy** (Settings → Actions
+      → General: allowed actions, SHA pinning, `pull_request_target` or Docker-action
+      restrictions; needs org admin). Fix the policy, or tell Claude what it requires
+      (e.g. actions pinned by SHA) so the workflow can be changed to match.
