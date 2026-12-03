@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { useNodeConfig } from "../../lib/config";
 import { useSearchSetting } from "../../lib/saved-search";
@@ -28,7 +28,6 @@ import {
   MODE_PLACES,
   ModeButtons,
   mapButtonClass,
-  ToolButtons,
   useBody,
   useSavedMode,
 } from "./map-mode";
@@ -44,19 +43,15 @@ import {
   recordsOf,
   toMapPoint,
 } from "./map-points";
-import {
-  isPlate,
-  isProvince,
-  outlineCenter,
-  regionFeatures,
-  usePlates,
-  useProvinces,
-} from "./plates";
+import { isPlate, isProvince, outlineCenter, usePlates, useProvinces } from "./plates";
+import { type RegionFeatures, type RegionSet, regionFeatures } from "./regions";
 
 // MapLibre (~800 KB) loads with the first map.
 const MapLibreMap = lazy(() => import("./maplibre-map"));
 // No plates filter (a stable default).
 const NO_PLATES: string[] = [];
+// No search levels yet (a stable default).
+const NO_LEVELS: SearchLevel[] = [];
 
 interface MapPointsPage {
   total: number;
@@ -84,7 +79,36 @@ function usePoints(
   scope?: SearchScope,
   plates?: string[],
 ) {
-  const levels = useNodeConfig().data?.search_levels ?? [];
+  const levels = useNodeConfig().data?.search_levels ?? NO_LEVELS;
+  // The same function while its inputs are: React Query runs `select` again
+  // whenever it changes, and converting a large search's points took seconds,
+  // on every render of the map (switching the Geospatial filter's tools).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: level by its table and name
+  const select = useCallback(
+    (page: MapPointsPage) => {
+      const context = {
+        table: level.table,
+        contributions: page.contributions,
+        levelLabel: (table: string) =>
+          singularize(levels.find((l) => l.table === table)?.name ?? table).toLowerCase(),
+        withSource: true,
+      };
+      return {
+        ...page,
+        points: page.points.flatMap(
+          (p) =>
+            toMapPoint(
+              p,
+              singularize(level.name).toLowerCase(),
+              color,
+              level.name.toLowerCase(),
+              context,
+            ) ?? [],
+        ),
+      };
+    },
+    [level.table, level.name, levels, color],
+  );
   return useQuery({
     queryKey: [
       "search-points",
@@ -111,28 +135,7 @@ function usePoints(
           color_by: colorBy,
         },
       }),
-    select: (page) => {
-      const context = {
-        table: level.table,
-        contributions: page.contributions,
-        levelLabel: (table: string) =>
-          singularize(levels.find((l) => l.table === table)?.name ?? table).toLowerCase(),
-        withSource: true,
-      };
-      return {
-        ...page,
-        points: page.points.flatMap(
-          (p) =>
-            toMapPoint(
-              p,
-              singularize(level.name).toLowerCase(),
-              color,
-              level.name.toLowerCase(),
-              context,
-            ) ?? [],
-        ),
-      };
-    },
+    select,
     enabled,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -214,12 +217,12 @@ export type AreaRequest = { mode?: Mode; zoomTo?: boolean };
  * grey; the Map tab only shows the search, an area included (2026-11-13).
  * Records on the Moon are on its map (the Earth / Moon buttons); the area is
  * on Earth. So are the filter's `plates`, which the modal's map outlines.
- * With a `tool` (the modal's, where it offers plates), the Box / Lasso /
- * Plates / Blocks buttons choose what the map does: the box above; a lasso
- * drawn by dragging (replacing the last one, or added with Shift); or every
- * plate, or every craton, block and terrane, named on the map to click and
- * select or deselect. Lassos, plates and blocks all go to onRegionsChange as
- * the filter's codes (lasso.ts).
+ * With a `tool` (the modal's Box / Lasso / Plates / Blocks, where it offers
+ * plates) the map does what it says: the box above; a lasso drawn by
+ * dragging (replacing the last one, or added with Shift); or every plate, or
+ * every craton, block and terrane, named on the map to click and select or
+ * deselect. Lassos, plates and blocks all go to onRegionsChange as the
+ * filter's codes (lasso.ts).
  */
 export function SearchMap({
   level,
@@ -239,7 +242,6 @@ export function SearchMap({
   color,
   scope,
   tool,
-  onToolChange,
   onRegionsChange,
 }: {
   level: SearchLevel;
@@ -267,7 +269,6 @@ export function SearchMap({
   color: string;
   /** What dragging and clicking on the map does (with editArea). */
   tool?: GeoTool;
-  onToolChange?: (tool: GeoTool) => void;
   /** The filter's plate, block and lasso codes, as picked or drawn on the map. */
   onRegionsChange?: (codes: string[]) => void;
 }) {
@@ -323,9 +324,10 @@ export function SearchMap({
   // The filter's plates outlined on its map (the modal's), in the node color.
   // Its cratons, blocks and terranes the same way.
   // Lassos the same way.
+  // With the filter's tools, both lists load with the modal, to be ready.
   const picking = editArea ? tool : undefined;
-  const plateList = usePlates(editArea && (plates.some(isPlate) || picking === "plates"));
-  const provinceList = useProvinces(editArea && (plates.some(isProvince) || picking === "blocks"));
+  const plateList = usePlates(editArea && (plates.some(isPlate) || picking !== undefined));
+  const provinceList = useProvinces(editArea && (plates.some(isProvince) || picking !== undefined));
   const plateLines = useMemo<MapLine[]>(
     () =>
       editArea
@@ -341,13 +343,33 @@ export function SearchMap({
         : [],
     [editArea, plateList.data, provinceList.data, plates, color],
   );
-  // The plates, or the cratons, blocks and terranes, to pick on the map.
-  const pickList =
-    picking === "plates" ? plateList.data : picking === "blocks" ? provinceList.data : undefined;
-  const regions = useMemo(
-    () => (pickList ? regionFeatures(pickList, plates) : null),
-    [pickList, plates],
+  // The plates, and the cratons, blocks and terranes, to pick on the map: each
+  // list's outlines and names worked out once (regionFeatures keeps them) and
+  // sent to the map once, while the browser is idle after the lists load (or
+  // at once, when its tool is chosen first), so switching tools only shows
+  // one; the map shows the tool's.
+  const [warm, setWarm] = useState(false);
+  const listsLoaded = Boolean(plateList.data && provinceList.data);
+  useEffect(() => {
+    if (picking === undefined || !listsLoaded || warm) return;
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = idle(() => setWarm(true));
+    return () => cancel(id);
+  }, [picking, listsLoaded, warm]);
+  const regionSets = useMemo<Partial<Record<RegionSet, RegionFeatures>>>(
+    () => ({
+      ...(plateList.data && (warm || picking === "plates")
+        ? { plates: regionFeatures(plateList.data) }
+        : {}),
+      ...(provinceList.data && (warm || picking === "blocks")
+        ? { blocks: regionFeatures(provinceList.data) }
+        : {}),
+    }),
+    [plateList.data, provinceList.data, warm, picking],
   );
+  const regionsShown: RegionSet | null =
+    picking === "plates" || picking === "blocks" ? picking : null;
   // Codes picked or drawn on the map, which it doesn't then move to.
   const pickedOnMap = useRef(new Set<string>());
   const toggleRegion = (code: string) => {
@@ -501,9 +523,6 @@ export function SearchMap({
           counts={counts?.modes}
           emptyTitle={(each) => noneMapped(inMode(each))}
         />
-        {editArea && tool && onToolChange && onEarth && (
-          <ToolButtons tool={tool} setTool={onToolChange} />
-        )}
         {!editArea || areaDisabled || (tool && tool !== "box") ? null : area ? (
           <button
             type="button"
@@ -564,7 +583,9 @@ export function SearchMap({
             focusKey={focusKey}
             context={context}
             lines={onEarth ? plateLines : undefined}
-            regions={onEarth ? regions : null}
+            regionSets={regionSets}
+            regionsShown={onEarth ? regionsShown : null}
+            selectedRegions={plates}
             onRegionClick={toggleRegion}
             lasso={onEarth && picking === "lasso"}
             onLasso={addLasso}

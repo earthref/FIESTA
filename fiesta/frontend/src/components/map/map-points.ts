@@ -65,15 +65,29 @@ export type MapPointContext = {
   withSource?: boolean;
 };
 
-// moment "LL", as the search results date a contribution: July 7, 2026.
+// moment "LL", as the search results date a contribution: July 7, 2026. One
+// formatter for every date: toLocaleDateString makes one a call, which took
+// seconds over a large search's points.
+const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
 const formatDate = (value: string | undefined) => {
   const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-    : "";
+  return date && !Number.isNaN(date.getTime()) ? DATE_FORMAT.format(date) : "";
 };
-const bylineOf = ({ contributor, timestamp }: ApiMapContribution) =>
-  [formatDate(timestamp), contributor && `by ${contributor}`].filter(Boolean).join(" ");
+// Each contribution's byline once, however many points it has.
+const bylines = new WeakMap<ApiMapContribution, string>();
+const bylineOf = (contribution: ApiMapContribution) => {
+  let byline = bylines.get(contribution);
+  if (byline === undefined) {
+    const { contributor, timestamp } = contribution;
+    byline = [formatDate(timestamp), contributor && `by ${contributor}`].filter(Boolean).join(" ");
+    bylines.set(contribution, byline);
+  }
+  return byline;
+};
 
 const toLat = (lat: number) => (Math.abs(lat) <= 90 ? lat : Number.NaN);
 const toLon = (value: number) => {
