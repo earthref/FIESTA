@@ -1,0 +1,274 @@
+"""The search-indexing outbox: leases, retries and recovery (fiesta.services.outbox).
+
+Run with FIESTA_INTEGRATION=1 against the isolated Compose services (`make
+test-integration`); uses the seeded contributions and leaves them indexed.
+"""
+
+import logging
+import os
+
+import pytest
+from sqlalchemy import select, text, update
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("FIESTA_INTEGRATION") != "1", reason="requires isolated Docker integration stack"
+)
+
+NODE = "cdr"
+
+
+@pytest.fixture
+async def stack():
+    """The node, and a clean slate of process-wide clients afterwards (each
+    test runs on its own event loop)."""
+    from fiesta.db.session import get_engine, get_sessionmaker
+    from fiesta.nodeconfig import get_deployment
+    from fiesta.search.client import get_opensearch
+    from fiesta.services.seed import require_local
+
+    require_local()
+    yield get_deployment().node_for(NODE)
+    await get_opensearch().close()
+    await get_engine().dispose()
+    get_opensearch.cache_clear()
+    get_engine.cache_clear()
+    get_sessionmaker.cache_clear()
+
+
+async def indexed_contributions(node, n):
+    from fiesta.db.models import Contribution
+    from fiesta.db.session import get_sessionmaker
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        ids = list(
+            (
+                await session.execute(
+                    select(Contribution.id)
+                    .where(
+                        Contribution.head_revision.is_not(None),
+                        Contribution.deleted_at.is_(None),
+                    )
+                    .order_by(Contribution.id)
+                    .limit(n)
+                )
+            ).scalars()
+        )
+    assert len(ids) == n, f"the {NODE} seeds have fewer than {n} contributions"
+    return ids
+
+
+async def add_event(node, contribution_id, kind="index"):
+    from fiesta.db.models import Contribution, Outbox
+    from fiesta.db.session import get_sessionmaker
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        contribution = await session.get(Contribution, contribution_id)
+        event = Outbox(
+            contribution_id=contribution_id, revision_id=contribution.head_revision, kind=kind
+        )
+        session.add(event)
+        await session.commit()
+        return event.id
+
+
+async def event_row(node, event_id):
+    from fiesta.db.models import Outbox
+    from fiesta.db.session import get_sessionmaker
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        return await session.get(Outbox, event_id)
+
+
+async def contribution_row(node, contribution_id):
+    from fiesta.db.models import Contribution
+    from fiesta.db.session import get_sessionmaker
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        return await session.get(Contribution, contribution_id)
+
+
+async def settle(node, contribution_ids):
+    """Give up on whatever a test left pending, then index the contributions
+    once more, so later tests (and settle_seed_events) find them clean."""
+    from fiesta.db.models import Outbox
+    from fiesta.db.session import get_sessionmaker
+    from fiesta.services.outbox import drain
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        await session.execute(
+            update(Outbox)
+            .where(Outbox.contribution_id.in_(contribution_ids), Outbox.completed_at.is_(None))
+            .values(completed_at=text("now()"), error="test cleanup")
+        )
+        await session.commit()
+    for cid in contribution_ids:
+        await add_event(node, cid)
+    assert (await drain(node, contribution_ids=contribution_ids))["failed"] == 0
+
+
+async def drop_connections():
+    """Terminate every other Postgres connection, as the proxies' idle cut
+    did to the outbox's (dev, 2026-12): the pool's idle connections die."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from fiesta.settings import get_settings
+
+    settings = get_settings()
+    engine = create_async_engine(
+        settings.sqlalchemy_url,
+        connect_args=settings.sqlalchemy_connect_args(),
+        poolclass=NullPool,
+    )
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+                    " WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                    " AND backend_type = 'client backend'"
+                )
+            )
+    finally:
+        await engine.dispose()
+
+
+async def test_connection_drop_mid_index_keeps_the_attempt(stack, monkeypatch):
+    from fiesta.services import outbox
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    event_id = await add_event(node, cid)
+    real = outbox.index_parsed
+
+    async def dropped(*args, **kwargs):
+        await drop_connections()
+        raise ConnectionError("connection is closed")
+
+    try:
+        monkeypatch.setattr(outbox, "index_parsed", dropped)
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 0, "failed": 1}
+        event = await event_row(node, event_id)
+        assert event.completed_at is None
+        assert event.attempts == 1, "the claim's attempt is committed before indexing"
+        assert "connection is closed" in event.error
+        assert event.locked_until is None and event.next_attempt_at is not None
+        assert (await contribution_row(node, cid)).indexing_status == "failed"
+        # Backing off: the worker's loop leaves it; an explicit drain does not.
+        assert await outbox.claim(node, "probe", contribution_ids=[cid]) is None
+
+        async def survived(*args, **kwargs):
+            await drop_connections()
+            return await real(*args, **kwargs)
+
+        monkeypatch.setattr(outbox, "index_parsed", survived)
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 1, "failed": 0}
+        event = await event_row(node, event_id)
+        assert event.completed_at is not None and event.error is None
+        assert event.attempts == 2
+        assert (await contribution_row(node, cid)).indexing_status == "indexed"
+    finally:
+        monkeypatch.setattr(outbox, "index_parsed", real)
+        await settle(node, [cid])
+
+
+async def test_expired_lease_is_claimed_again(stack):
+    from fiesta.db.models import Outbox
+    from fiesta.db.session import get_sessionmaker
+    from fiesta.services import outbox
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    event_id = await add_event(node, cid)
+    try:
+        dead = await outbox.claim(node, "worker-killed-mid-event", contribution_ids=[cid])
+        assert dead.id == event_id and dead.attempts == 1
+        # While its lease lives, no other worker takes the event.
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 0, "failed": 0}
+        assert (await event_row(node, event_id)).completed_at is None
+        # The worker was killed: its lease lapses and is never renewed.
+        async with get_sessionmaker(node.node.slug)() as session:
+            await session.execute(
+                update(Outbox)
+                .where(Outbox.id == event_id)
+                .values(locked_until=text("now() - interval '1 second'"))
+            )
+            await session.commit()
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 1, "failed": 0}
+        event = await event_row(node, event_id)
+        assert event.completed_at is not None
+        assert event.attempts == 2 and event.claimed_by != "worker-killed-mid-event"
+        # The dead worker's late report changes nothing.
+        assert await outbox.finish(node, dead) is False
+        assert await outbox.fail(node, dead, "too late") is False
+        assert (await event_row(node, event_id)).error is None
+    finally:
+        await settle(node, [cid])
+
+
+async def test_gives_up_after_max_attempts_and_drains_the_rest(stack, monkeypatch, caplog):
+    from fiesta.services import outbox
+    from fiesta.settings import get_settings
+
+    node = stack
+    broken, healthy = await indexed_contributions(node, 2)
+    monkeypatch.setattr(get_settings(), "outbox_max_attempts", 3)
+    real = outbox.index_parsed
+
+    async def failing(node_, contribution, *args, **kwargs):
+        if contribution.id == broken:
+            raise RuntimeError("simulated indexing failure")
+        return await real(node_, contribution, *args, **kwargs)
+
+    stuck = await add_event(node, broken)
+    try:
+        monkeypatch.setattr(outbox, "index_parsed", failing)
+        caplog.set_level(logging.WARNING, logger="fiesta.services.outbox")
+        later = []
+        for _ in range(3):
+            later.append(await add_event(node, healthy))
+            result = await outbox.drain(node, contribution_ids=[broken, healthy])
+            assert result == {"completed": 1, "failed": 1}
+        event = await event_row(node, stuck)
+        assert event.attempts == 3 and event.completed_at is None
+        assert event.next_attempt_at is None and "simulated" in event.error
+        assert (await contribution_row(node, broken)).indexing_status == "failed"
+        given_up = [r for r in caplog.records if "given up" in r.getMessage()]
+        assert len(given_up) == 1 and given_up[0].levelno == logging.ERROR
+        for event_id in later:
+            assert (await event_row(node, event_id)).completed_at is not None
+        # Given up: never claimed again, and it no longer holds back a later event.
+        last = await add_event(node, healthy)
+        assert await outbox.drain(node, contribution_ids=[broken, healthy]) == {
+            "completed": 1,
+            "failed": 0,
+        }
+        assert (await event_row(node, stuck)).attempts == 3
+        assert (await event_row(node, last)).completed_at is not None
+    finally:
+        monkeypatch.setattr(outbox, "index_parsed", real)
+        await settle(node, [broken, healthy])
+
+
+async def test_duplicate_events_complete_together(stack, monkeypatch):
+    from fiesta.services import outbox
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    events = [await add_event(node, cid) for _ in range(3)]
+    runs = []
+    real = outbox.index_parsed
+
+    async def counted(*args, **kwargs):
+        runs.append(1)
+        return await real(*args, **kwargs)
+
+    try:
+        monkeypatch.setattr(outbox, "index_parsed", counted)
+        assert await outbox.drain(node, contribution_ids=[cid]) == {"completed": 1, "failed": 0}
+        assert len(runs) == 1, "one reindex stands in for its duplicates"
+        for event_id in events:
+            assert (await event_row(node, event_id)).completed_at is not None
+    finally:
+        monkeypatch.setattr(outbox, "index_parsed", real)
+        await settle(node, [cid])

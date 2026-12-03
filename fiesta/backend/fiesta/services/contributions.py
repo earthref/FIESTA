@@ -10,6 +10,7 @@ import io
 import json
 import logging
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -18,7 +19,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fiesta.db.models import Contribution, ContributionStatus, User, ValidationResult
-from fiesta.domain.parse import ParseError, parse_text
 from fiesta.domain.summarize import summarize_stream
 from fiesta.domain.validate import guess_data_model_version, validate_contribution
 from fiesta.nodeconfig import NodeConfig
@@ -112,15 +112,35 @@ def pipeline_hash():
     )
 
 
-async def derive_artifacts(session, node, contribution):
-    """Validation survives search failure and is tied to an immutable revision."""
+@dataclass
+class Artifacts:
+    """What derive_artifacts made of one revision: its validation (stored in
+    the bucket) and the contribution state it implies, for record_artifacts
+    to commit."""
+
+    revision_id: str
+    validation_key: str
+    is_valid: bool
+    errors: list[dict]
+    warnings: list[dict]
+    status: ContributionStatus
+    error: str | None
+    data_model_version: str | None
+
+
+async def derive_artifacts(
+    node, contribution, contributor, revision, parsed, parse_error: str | None = None
+) -> Artifacts:
+    """Validation survives search failure and is tied to an immutable revision.
+    Holds no session: PARSED (or the PARSE_ERROR that stopped it) comes from
+    the revision's file, and record_artifacts commits the result in a short
+    transaction of its own; the CPU-bound validation and summary run in a
+    thread so the event loop (and the outbox's lease renewal) keeps going."""
+    import asyncio
     import uuid
 
-    from fiesta.db.models import Revision
-    from fiesta.services.revisions import fingerprint, revision_file
+    from fiesta.services.revisions import fingerprint
 
-    revision = await session.get(Revision, contribution.head_revision)
-    raw = await revision_file(session, node, contribution)
     run_id = str(uuid.uuid4())
     prefix = f"contributions/{contribution.id}/revisions/{revision.id}/artifacts/{run_id}"
     inputs = {
@@ -145,42 +165,60 @@ async def derive_artifacts(session, node, contribution):
         "plugins": node.features.plugins,
         "created_at": datetime.now(UTC).isoformat(),
     }
-    try:
-        parsed = parse_text(raw.decode("utf-8"))
-        del raw
-        version = guess_data_model_version(node, parsed)
-        provenance["data_model_version"] = version
-        provenance["model_hash"] = fingerprint(node.load_data_model(version))
-        report = validate_contribution(node, parsed, version)
+    version = contribution.data_model_version
+    if parse_error is None:
+
+        def validated():
+            version = guess_data_model_version(node, parsed)
+            provenance["data_model_version"] = version
+            provenance["model_hash"] = fingerprint(node.load_data_model(version))
+            report = validate_contribution(node, parsed, version)
+            meta = contribution_meta(contribution, contributor)
+            summary = _summary_gz(provenance, search_docs(node, parsed, meta))
+            return version, report, summary
+
+        version, report, summary = await asyncio.to_thread(validated)
         errors = [e.as_dict() for e in report.errors]
         warnings = [w.as_dict() for w in report.warnings]
-        contributor = await session.get(User, contribution.contributor_id)
-        meta = contribution_meta(contribution, contributor)
-        summary = _summary_gz(provenance, search_docs(node, parsed, meta))
-        contribution.data_model_version = version
-        contribution.status = ContributionStatus.READY
-        contribution.error = None
-    except (ParseError, UnicodeDecodeError) as exc:
-        errors = [{"table": None, "row": None, "column": None, "message": str(exc)}]
+        status, error = ContributionStatus.READY, None
+    else:
+        errors = [{"table": None, "row": None, "column": None, "message": parse_error}]
         warnings = []
-        contribution.status = ContributionStatus.FAILED
-        contribution.error = str(exc)
+        status, error = ContributionStatus.FAILED, parse_error
         summary = _summary_gz(provenance, [])
-    storage = Storage.for_node(node)
     validation_key = f"{prefix}/validation.json"
     await storage.put_json(
         validation_key,
         {"provenance": provenance, "is_valid": not errors, "errors": errors, "warnings": warnings},
     )
     await storage.put_bytes(f"{prefix}/summary.json.gz", summary, content_type="application/gzip")
+    return Artifacts(
+        revision_id=revision.id,
+        validation_key=validation_key,
+        is_valid=not errors,
+        errors=errors,
+        warnings=warnings,
+        status=status,
+        error=error,
+        data_model_version=version,
+    )
+
+
+def record_artifacts(session, contribution, artifacts: Artifacts) -> None:
+    """Commit-ready: the validation row and the contribution state of
+    ARTIFACTS, on a CONTRIBUTION the caller has locked."""
+    if artifacts.status is ContributionStatus.READY:
+        contribution.data_model_version = artifacts.data_model_version
+    contribution.status = artifacts.status
+    contribution.error = artifacts.error
     session.add(
         ValidationResult(
             contribution_id=contribution.id,
-            revision_id=revision.id,
-            artifact_key=validation_key,
-            is_valid=not errors,
-            errors=errors,
-            warnings=warnings,
+            revision_id=artifacts.revision_id,
+            artifact_key=artifacts.validation_key,
+            is_valid=artifacts.is_valid,
+            errors=artifacts.errors,
+            warnings=artifacts.warnings,
         )
     )
 

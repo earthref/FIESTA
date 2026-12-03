@@ -165,6 +165,16 @@ class Settings(BaseSettings):
     # the deploy proxy stop larger uploads first; keep the three in step.
     max_upload_bytes: int = 512 * 1024**2
 
+    # The search-indexing outbox (fiesta.services.outbox). A claimed event is
+    # leased for outbox_lease_seconds and the lease renewed while it is worked
+    # on; a failed one is retried after an exponential backoff (doubling from
+    # outbox_retry_seconds, at most outbox_retry_max_seconds) and given up
+    # after outbox_max_attempts (left incomplete, its contribution `failed`).
+    outbox_lease_seconds: int = 600
+    outbox_retry_seconds: int = 60
+    outbox_retry_max_seconds: int = 6 * 3600
+    outbox_max_attempts: int = 5
+
     # Path prefix the API is published under when a reverse proxy strips one
     # before the request reaches uvicorn (routes stay at /v2); this only tells
     # FastAPI where to advertise /v2/docs and openapi.json. "" or "/" means the
