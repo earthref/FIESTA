@@ -57,72 +57,137 @@ class ParsedContribution:
         return ids[index] if 0 <= index < len(ids) else None
 
 
-def parse_text(text: str) -> ParsedContribution:
-    parsed = ParsedContribution()
-    # Strip a leading UTF-8 BOM (real exports sometimes include one, which
-    # would otherwise make the first "tab delimited" header unrecognizable).
-    text = text.lstrip("﻿")
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-
-    block_start = 0
-    blocks: list[tuple[int, list[str]]] = []
-    current: list[str] = []
-    for i, line in enumerate(lines):
-        if line.startswith(">>>"):
-            blocks.append((block_start, current))
-            current = []
-            block_start = i + 1
+def _lines(text: str):
+    """TEXT's lines one at a time, as `text.replace("\\r\\n", "\\n").replace("\\r",
+    "\\n").split("\\n")` lists them, without copying the whole text twice and
+    holding every line at once (MagIC 16798's 200 MB file is 775k lines)."""
+    start = 0
+    find = text.find
+    while True:
+        end = find("\n", start)
+        line = text[start:] if end < 0 else text[start:end]
+        if "\r" in line:
+            if end >= 0 and line.endswith("\r"):
+                line = line[:-1]
+            yield from line.split("\r")
         else:
-            current.append(line)
-    blocks.append((block_start, current))
+            yield line
+        if end < 0:
+            return
+        start = end + 1
 
-    row_id = 0
-    for start, block in blocks:
-        # Strip leading/trailing blank lines within the block.
-        while block and not block[0].strip():
-            block.pop(0)
-            start += 1
-        while block and not block[-1].strip():
-            block.pop()
-        if not block:
-            continue
-        header = block[0].split("\t")
+
+# A column's values are shared (one string object per distinct value) while it
+# has at most this many distinct values, or a quarter of its rows: method
+# codes, citations, units and names repeat down a large table, and a string per
+# cell took hundreds of MB there; a column of measured values, nearly all
+# distinct, stops sharing at once.
+SHARED_VALUES = 4096
+
+
+class _Block:
+    """One table block as its lines arrive: its header line, its column line,
+    then its rows, each parsed as it is read."""
+
+    def __init__(self, line_number: int, header_line: str, parsed: ParsedContribution):
+        header = header_line.split("\t")
         if len(header) < 2:
-            raise ParseError(start + 1, f'expected "tab delimited\\t<table>", got {block[0]!r}')
-        delimiter_word, table = header[0].strip().lower(), header[1].strip()
-        delimiter = DELIMITERS.get(delimiter_word)
-        if delimiter is None:
-            raise ParseError(start + 1, f'unknown delimiter {header[0]!r}; expected "tab"')
-        if len(block) < 2:
-            raise ParseError(start + 1, f"table {table!r} has no column header row")
+            raise ParseError(
+                line_number, f'expected "tab delimited\\t<table>", got {header_line!r}'
+            )
+        delimiter_word, self.table = header[0].strip().lower(), header[1].strip()
+        self.delimiter = DELIMITERS.get(delimiter_word)
+        if self.delimiter is None:
+            raise ParseError(line_number, f'unknown delimiter {header[0]!r}; expected "tab"')
+        self.line_number = line_number
+        self.parsed = parsed
+        self.columns: list[str] | None = None
+        # A blank line right after the header: the column line, should a row
+        # follow it (a block's trailing blank lines are not its lines).
+        self.blank_after_header: str | None = None
+        self.rows: list[dict[str, str]] = []
+
+    def add(self, line: str, line_number: int) -> None:
+        if self.columns is None:
+            if not line.strip():
+                if self.blank_after_header is None:
+                    self.blank_after_header = line
+                return
+            if self.blank_after_header is None:
+                self._set_columns(line)
+                return
+            self._set_columns(self.blank_after_header)
+        if not line.strip():
+            return
+        cells = line.split(self.delimiter)
+        columns = self.columns
+        if len(cells) > len(columns):
+            raise ParseError(line_number, f"row has {len(cells)} cells but {len(columns)} columns")
+        # A plain dict, but an instance's __dict__: CPython shares one key table
+        # among a class's instances, so a block's rows keep only their values
+        # (a third less memory per row than a dict of their own).
+        row = self.row_type().__dict__
+        caches, seen = self.caches, self.seen
+        for i, cell in enumerate(cells):
+            value = cell.strip()
+            if value != "":
+                cache = caches[i]
+                if cache is not None:
+                    value = cache.setdefault(value, value)
+                    if len(cache) > SHARED_VALUES and len(cache) * 4 > seen:
+                        caches[i] = None
+                row[columns[i]] = value
+        self.seen += 1
+        if row:
+            self.rows.append(row)
+
+    def _set_columns(self, line: str) -> None:
         # Legacy files carry empty column names (a trailing tab, or a blank header
         # cell over real values). "" is not a usable key (the search mapping rejects
         # it), so an unnamed column becomes `_unnamed_<n>`: it only surfaces when a
         # row has a value there, and validation then reports it as unrecognized.
-        column_names = [
-            c.strip() or f"_unnamed_{i + 1}" for i, c in enumerate(block[1].split(delimiter))
+        self.columns = [
+            c.strip() or f"_unnamed_{i + 1}" for i, c in enumerate(line.split(self.delimiter))
         ]
-        rows: list[dict[str, str]] = []
-        for offset, line in enumerate(block[2:], start=start + 3):
-            if not line.strip():
-                continue
-            cells = line.split(delimiter)
-            if len(cells) > len(column_names):
-                raise ParseError(
-                    offset, f"row has {len(cells)} cells but {len(column_names)} columns"
-                )
-            row = {
-                name: cells[i].strip()
-                for i, name in enumerate(column_names)
-                if i < len(cells) and cells[i].strip() != ""
-            }
-            if row:
-                rows.append(row)
-        parsed.tables.setdefault(table, []).extend(rows)
-        if table != "contribution":
-            parsed.row_ids.setdefault(table, []).extend(range(row_id + 1, row_id + len(rows) + 1))
-            row_id += len(rows)
+        self.caches: list[dict | None] = [{} for _ in self.columns]
+        self.seen = 0
+        self.row_type = type("_Row", (), {})
 
+    def close(self, row_id: int) -> int:
+        """Add the block's rows to the contribution; the last row id given."""
+        if self.columns is None:
+            raise ParseError(self.line_number, f"table {self.table!r} has no column header row")
+        parsed, rows = self.parsed, self.rows
+        parsed.tables.setdefault(self.table, []).extend(rows)
+        if self.table != "contribution":
+            parsed.row_ids.setdefault(self.table, []).extend(
+                range(row_id + 1, row_id + len(rows) + 1)
+            )
+            row_id += len(rows)
+        return row_id
+
+
+def parse_text(text: str) -> ParsedContribution:
+    """A contribution's tables from its text, read a line at a time: only the
+    rows are held, never a copy of the text or its list of lines."""
+    parsed = ParsedContribution()
+    # Strip a leading UTF-8 BOM (real exports sometimes include one, which
+    # would otherwise make the first "tab delimited" header unrecognizable).
+    text = text.lstrip("\ufeff")
+    block: _Block | None = None
+    row_id = 0
+    for line_number, line in enumerate(_lines(text), start=1):
+        if line.startswith(">>>"):
+            if block is not None:
+                row_id = block.close(row_id)
+            block = None
+        elif block is not None:
+            block.add(line, line_number)
+        elif line.strip():
+            # A block's first non-blank line is its header.
+            block = _Block(line_number, line, parsed)
+    if block is not None:
+        block.close(row_id)
     return parsed
 
 
