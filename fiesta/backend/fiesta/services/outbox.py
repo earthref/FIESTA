@@ -431,22 +431,229 @@ async def drain(node, limit=100, contribution_ids=None, *, due_only=False):
     return {"completed": completed, "failed": failed}
 
 
-async def serve():
-    """Drain every served node's outbox, forever, and fetch due reference
-    DOIs; nodes published in the admin UI join (and changed configs apply)
-    within a refresh interval."""
+# --- the worker: lanes of child processes ------------------------------------
+
+# Events a small-lane child runs before it is replaced (its memory returned).
+SMALL_TASKS_PER_CHILD = 20
+# Seconds an idle loop waits before it looks for work again.
+POLL_SECONDS = 2.0
+# Seconds between looks at the served nodes (published ones join, removed go).
+NODES_SECONDS = 10.0
+
+_child_loop: asyncio.AbstractEventLoop | None = None
+
+
+def _child_init() -> None:
+    """A child process's set-up: logging, and one event loop for every event
+    it runs (the engine, the search client and the node config cache are
+    bound to it)."""
+    global _child_loop
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    _child_loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(_child_loop)
+
+
+def _child_run(slug: str, claimed: Claim) -> str:
+    """Entry point of a child: process one claimed event of node SLUG."""
+    if _child_loop is None:
+        _child_init()
+    return _child_loop.run_until_complete(_child_process(slug, claimed))
+
+
+async def _child_process(slug: str, claimed: Claim) -> str:
     from fiesta.nodeconfig import get_deployment
     from fiesta.services.node_config import maybe_refresh
 
-    while True:
-        await maybe_refresh()
-        for node in get_deployment().node_list:
+    await maybe_refresh()
+    return await process(get_deployment().node_for(slug), claimed)
+
+
+class Slot:
+    """One child process at a time, replaced after TASKS_PER_CHILD events or
+    when it dies."""
+
+    def __init__(self, tasks_per_child: int):
+        self.tasks_per_child = tasks_per_child
+        self.executor = None
+
+    async def run(self, target, *args):
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        from concurrent.futures.process import BrokenProcessPool
+
+        if self.executor is None:
+            self.executor = ProcessPoolExecutor(
+                max_workers=1,
+                mp_context=multiprocessing.get_context("spawn"),
+                initializer=_child_init,
+                max_tasks_per_child=self.tasks_per_child,
+            )
+        try:
+            return await asyncio.get_running_loop().run_in_executor(self.executor, target, *args)
+        except BrokenProcessPool:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        if self.executor is not None:
+            self.executor.shutdown(wait=False, cancel_futures=True)
+            self.executor = None
+
+
+class Lane:
+    """SLOTS child processes shared by the loops that feed the lane; with
+    IN_PROCESS (tests), events run in this process instead."""
+
+    def __init__(self, name: str, slots: int, tasks_per_child: int, in_process: bool = False):
+        self.name = name
+        self.in_process = in_process
+        self.free: asyncio.Queue[Slot] = asyncio.Queue()
+        self.slots = [Slot(tasks_per_child) for _ in range(slots)]
+        for slot in self.slots:
+            self.free.put_nowait(slot)
+
+    @asynccontextmanager
+    async def slot(self):
+        """A free slot, held while the caller claims and runs one event (so no
+        lease ticks while an event waits for a child)."""
+        slot = await self.free.get()
+        try:
+            yield slot
+        finally:
+            self.free.put_nowait(slot)
+
+    async def run(self, slot: Slot, node, claimed: Claim, target=_child_run) -> str:
+        """Run CLAIMED in SLOT's child, renewing its lease from here; a child
+        that dies (an OOM kill) fails the attempt, which backs off."""
+        from concurrent.futures.process import BrokenProcessPool
+
+        async with renewing(node, claimed):
+            if self.in_process:
+                return await process(node, claimed)
             try:
-                await drain(node, due_only=True)
-            except Exception as exc:
-                logger.warning("outbox poll failed for %s: %s", node.node.slug, exc)
+                return await slot.run(target, node.node.slug, claimed)
+            except BrokenProcessPool as exc:
+                logger.error(
+                    "outbox event %s (%s lane): the child process died: %s",
+                    claimed.id,
+                    self.name,
+                    exc,
+                )
+                await fail(node, claimed, f"the worker process died ({self.name} lane): {exc}")
+                return "failed"
+
+    def close(self) -> None:
+        for slot in self.slots:
+            slot.close()
+
+
+def _node(slug):
+    from fiesta.nodeconfig import get_deployment
+
+    return next((n for n in get_deployment().node_list if n.node.slug == slug), None)
+
+
+async def node_loop(slug: str, lane: Lane, owner: str, large_bytes: int) -> None:
+    """Node SLUG's small events, one at a time per free slot of LANE, until the
+    node is no longer served."""
+    while (node := _node(slug)) is not None:
+        worked = False
+        try:
+            async with lane.slot() as slot:
+                claimed = await claim(node, owner, max_size=large_bytes)
+                if claimed is not None and claimed.kind != "busy":
+                    await lane.run(slot, node, claimed)
+                worked = claimed is not None
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("outbox loop for %s: %s", slug, exc)
+        if not worked:
+            await asyncio.sleep(POLL_SECONDS)
+
+
+async def large_loop(lane: Lane, owner: str, large_bytes: int) -> None:
+    """Every node's large events (revision file over LARGE_BYTES), one at a
+    time, taking the nodes in turn so none waits behind another's backlog."""
+    from fiesta.nodeconfig import get_deployment
+
+    turn = 0
+    while True:
+        worked = False
+        try:
+            async with lane.slot() as slot:
+                nodes = get_deployment().node_list
+                for k in range(len(nodes)):
+                    node = nodes[(turn + k) % len(nodes)]
+                    claimed = await claim(node, owner, min_size=large_bytes)
+                    if claimed is None or claimed.kind == "busy":
+                        continue
+                    turn = (turn + k + 1) % len(nodes)
+                    await lane.run(slot, node, claimed)
+                    worked = True
+                    break
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("outbox large lane: %s", exc)
+        if not worked:
+            await asyncio.sleep(POLL_SECONDS)
+
+
+async def reference_loop() -> None:
+    """Fetch due reference DOIs and set them on their contributions' docs."""
+    while True:
         try:
             await references.drain()
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             logger.warning("reference fetch failed: %s", exc)
-        await asyncio.sleep(2)
+        await asyncio.sleep(POLL_SECONDS)
+
+
+async def serve(in_process: bool = False, references_too: bool = True):
+    """Drain every served node's outbox, forever, and fetch due reference
+    DOIs. One loop per node over a shared lane of small-event children, and
+    one lane for large events, so neither a huge contribution nor a busy node
+    holds up the rest; nodes published in the admin UI join (and changed
+    configs apply) within a refresh interval. IN_PROCESS runs events in this
+    process (tests)."""
+    from fiesta.nodeconfig import get_deployment
+    from fiesta.services.node_config import maybe_refresh
+
+    settings = get_settings()
+    owner = worker_id()
+    small = Lane("small", settings.outbox_concurrency, SMALL_TASKS_PER_CHILD, in_process)
+    large = Lane("large", 1, 1, in_process)
+    loops: dict[str, asyncio.Task] = {}
+    others = [asyncio.create_task(large_loop(large, owner, settings.outbox_large_bytes))]
+    if references_too:
+        others.append(asyncio.create_task(reference_loop()))
+    try:
+        while True:
+            try:
+                await maybe_refresh()
+            except Exception as exc:
+                logger.warning("node configuration refresh failed: %s", exc)
+            served = {n.node.slug for n in get_deployment().node_list}
+            for slug, task in list(loops.items()):
+                if slug not in served or task.done():
+                    if task.done() and not task.cancelled() and task.exception():
+                        logger.error("outbox loop for %s stopped: %s", slug, task.exception())
+                    task.cancel()
+                    del loops[slug]
+            for slug in served - loops.keys():
+                loops[slug] = asyncio.create_task(
+                    node_loop(slug, small, owner, settings.outbox_large_bytes)
+                )
+            await asyncio.sleep(NODES_SECONDS)
+    finally:
+        tasks = [*loops.values(), *others]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        small.close()
+        large.close()

@@ -174,6 +174,13 @@ class Settings(BaseSettings):
     outbox_retry_seconds: int = 60
     outbox_retry_max_seconds: int = 6 * 3600
     outbox_max_attempts: int = 5
+    # `fiesta outbox-worker` runs each event in a child process: a node's
+    # events share outbox_concurrency children, and an event whose revision
+    # file is over outbox_large_bytes runs alone in a fresh child of its own
+    # (one at a time across nodes), so it neither starves the rest nor keeps
+    # its memory after it finishes.
+    outbox_concurrency: int = 2
+    outbox_large_bytes: int = 32 * 1024**2
 
     # Path prefix the API is published under when a reverse proxy strips one
     # before the request reaches uvicorn (routes stay at /v2); this only tells

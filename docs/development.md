@@ -206,7 +206,8 @@ npm run build` builds one node under a prefix; `make frontend-dev` (or
 
 ```sh
 make backend-dev                        # make infra (waits until healthy) + fiesta init + uvicorn --reload on API_PORT
-make worker-dev                         # in another shell
+make worker-dev                         # in another shell (jobs, email)
+make outbox-dev                         # in another shell (validation, search indexing)
 make fiesta ARGS=seed                   # the seed, run on the host (or `make seed` in a container)
 make frontend-dev                       # optional: Vite on :5173, proxied to the host-run API
 ```
@@ -228,6 +229,7 @@ export FIESTA_S3_BUCKET=fiesta-local     # plus FIESTA_DATABASE_URL etc. if you 
 uv run fiesta init                      # migrations + job schema + bucket + index (per node)
 uv run uvicorn fiesta.apps.api:create_app --factory --reload   # http://localhost:8000/v2/docs
 uv run fiesta worker                    # in another shell
+uv run fiesta outbox-worker             # in another shell (validation, indexing)
 ```
 
 Point `FIESTA_CONFIG_FILE` at a single node YAML (e.g. `../../configurations/magic.yaml`)
@@ -430,4 +432,5 @@ uv run fiesta init            # migrations, procrastinate schema, bucket, index
 uv run fiesta create-user EMAIL NAME [--admin]
 uv run fiesta rebuild --yes   # rebuild search from Postgres + revision files
 uv run fiesta worker          # run the job worker
+uv run fiesta outbox-worker   # run the outbox (validation, search indexing)
 ```

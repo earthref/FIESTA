@@ -272,3 +272,129 @@ async def test_duplicate_events_complete_together(stack, monkeypatch):
     finally:
         monkeypatch.setattr(outbox, "index_parsed", real)
         await settle(node, [cid])
+
+
+def _killed(*args):
+    """A child process OOM-killed mid-event."""
+    import signal
+
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+async def file_sizes(node, contribution_ids):
+    from fiesta.db.models import Revision
+    from fiesta.db.session import get_sessionmaker
+    from fiesta.services.outbox import file_size
+
+    async with get_sessionmaker(node.node.slug)() as session:
+        sizes = {}
+        for cid in contribution_ids:
+            contribution = await contribution_row(node, cid)
+            sizes[cid] = await session.scalar(
+                select(file_size()).where(Revision.id == contribution.head_revision)
+            )
+        return sizes
+
+
+async def wait_until(check, seconds=60.0):
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    while not await check():
+        assert loop.time() < deadline, "timed out"
+        await asyncio.sleep(0.2)
+
+
+async def test_huge_event_does_not_block_the_rest(stack, monkeypatch):
+    import asyncio
+
+    from fiesta.nodeconfig import get_deployment
+    from fiesta.services import outbox
+    from fiesta.settings import get_settings
+
+    node = stack
+    other = get_deployment().node_for("karar")
+    ids = await indexed_contributions(node, 4)
+    sizes = await file_sizes(node, ids)
+    huge = max(ids, key=sizes.get)
+    small = min(ids, key=sizes.get)
+    others = await file_sizes(other, await indexed_contributions(other, 4))
+    elsewhere = min(others, key=others.get)
+    # Only `huge` is over the threshold: it takes the large lane, the others
+    # their nodes' small lanes.
+    threshold = max(sizes[small], others[elsewhere])
+    assert sizes[huge] > threshold, (sizes, others)
+    monkeypatch.setattr(get_settings(), "outbox_large_bytes", threshold)
+    monkeypatch.setattr(outbox, "POLL_SECONDS", 0.2)
+    monkeypatch.setattr(outbox, "NODES_SECONDS", 0.5)
+    release = asyncio.Event()
+    started = asyncio.Event()
+    real = outbox.index_parsed
+
+    async def slow(node_, contribution, *args, **kwargs):
+        if node_.node.slug == node.node.slug and contribution.id == huge:
+            started.set()
+            await release.wait()
+        return await real(node_, contribution, *args, **kwargs)
+
+    monkeypatch.setattr(outbox, "index_parsed", slow)
+    stuck = await add_event(node, huge)
+    worker = asyncio.create_task(outbox.serve(in_process=True, references_too=False))
+    try:
+        await asyncio.wait_for(started.wait(), 60)
+        same_node = await add_event(node, small)
+        other_node = await add_event(other, elsewhere)
+
+        async def both_done():
+            return (await event_row(node, same_node)).completed_at is not None and (
+                await event_row(other, other_node)
+            ).completed_at is not None
+
+        await wait_until(both_done)
+        assert (await event_row(node, stuck)).completed_at is None, "still indexing"
+        release.set()
+
+        async def huge_done():
+            return (await event_row(node, stuck)).completed_at is not None
+
+        await wait_until(huge_done)
+    finally:
+        release.set()
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+        monkeypatch.setattr(outbox, "index_parsed", real)
+        await settle(node, ids)
+        await settle(other, [elsewhere])
+
+
+async def test_child_process_runs_an_event_and_its_death_is_recorded(stack):
+    from fiesta.services import outbox
+
+    node = stack
+    (cid,) = await indexed_contributions(node, 1)
+    lane = outbox.Lane("large", 1, 1)
+    try:
+        first = await add_event(node, cid)
+        async with lane.slot() as slot:
+            claimed = await outbox.claim(node, "test", contribution_ids=[cid])
+            assert claimed.id == first
+            assert await lane.run(slot, node, claimed) == "completed"
+        assert (await event_row(node, first)).completed_at is not None
+
+        second = await add_event(node, cid)
+        async with lane.slot() as slot:
+            claimed = await outbox.claim(node, "test", contribution_ids=[cid])
+            assert await lane.run(slot, node, claimed, target=_killed) == "failed"
+        event = await event_row(node, second)
+        assert event.completed_at is None and event.attempts == 1
+        assert "process died" in event.error and event.locked_until is None
+        # The lane takes a new child for the next event.
+        async with lane.slot() as slot:
+            claimed = await outbox.claim(node, "test", contribution_ids=[cid], due_only=False)
+            assert claimed.id == second
+            assert await lane.run(slot, node, claimed) == "completed"
+        assert (await event_row(node, second)).attempts == 2
+    finally:
+        lane.close()
+        await settle(node, [cid])

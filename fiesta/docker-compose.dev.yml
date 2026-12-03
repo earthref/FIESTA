@@ -7,6 +7,7 @@
 #               install and uvicorn runs with --reload, so a `git pull` (or an
 #               edit) restarts the API in place. `fiesta init` still runs first.
 #   worker      `watchfiles` restarts `fiesta worker` when backend code changes.
+#   outbox-worker  likewise `fiesta outbox-worker`.
 #   frontend    a plain node image runs the Vite dev server (HMR, /v2 proxied
 #               to the API, every node in FIESTA_NODE under /<node>/) on the
 #               container's port 80, so the host port mapping from
@@ -37,6 +38,9 @@ services:
   worker:
     volumes: *dev-backend-volumes
     command: watchfiles --filter python "fiesta worker" /app/fiesta
+  outbox-worker:
+    volumes: *dev-backend-volumes
+    command: watchfiles --filter python "fiesta outbox-worker" /app/fiesta
 
   frontend:
     image: node:22-alpine
