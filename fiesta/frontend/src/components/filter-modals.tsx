@@ -1285,8 +1285,8 @@ const NO_CODES: string[] = [];
  * without a map), each showing its own inputs: the box's bounds as numbers;
  * a lasso drawn on the map; present-day plates, or cratons, blocks and
  * terranes, clicked on the map or picked from a list (`plates`, the level's
- * area: records on any of the outlines chosen, lassos included). Both drafts
- * are kept while switching, and Apply applies the one shown. The map shows
+ * area: records on any of the outlines chosen). One kind at a time: switching
+ * tools drops the selection made with the last one. The map shows
  * the search's records (with a level that has positions) and, with the box,
  * the area to drag and resize. Opened without either, the map draws a default
  * area first (at most 20° each way, around the records or where most of them
@@ -1322,7 +1322,7 @@ export function GeoModal({
   onApply: (area: Area | null, plates: string[]) => void;
   onClose: () => void;
 }) {
-  // Both drafts are kept while the tools switch; Apply applies the tool's.
+  // The box's draft and the outlines' draft; only the tool's one is ever set.
   const [draftPlates, setDraftPlates] = useState<string[]>(plates ?? []);
   const [draft, setDraft] = useState<Area | null>(plates?.length ? null : area);
   const plateList = usePlates(plates !== undefined);
@@ -1352,12 +1352,15 @@ export function GeoModal({
             ? "blocks"
             : "box",
   );
-  // Back to the box with none drawn, the default area is drawn again; away
-  // from it, a default area still to come isn't.
+  // One kind of selection at a time: another tool starts from nothing (the box
+  // and the outlines chosen are dropped), and the box draws the default area
+  // again.
   const changeTool = (next: GeoTool) => {
+    if (next === tool) return;
     setTool(next);
-    if (next !== "box") setRequest(null);
-    else if (!draft && level.geo) setRequest({});
+    fromMap(null);
+    setDraftPlates([]);
+    if (next === "box" && level.geo) setRequest({});
   };
   const byBox = tool === "box";
   const typed = (key: keyof Bounds, value: string) => {
@@ -1490,7 +1493,7 @@ export function GeoModal({
             </label>
           </div>
         )}
-        {/* Every outline chosen, whichever tool chose it: records on any of them match. */}
+        {/* Every outline chosen: records on any of them match. */}
         {!byBox && draftPlates.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {draftPlates.map((code) => (
