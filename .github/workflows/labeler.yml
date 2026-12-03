@@ -1,6 +1,12 @@
 name: Labels
+# pull_request, not pull_request_target: since 2026-12 GitHub refuses
+# pull_request_target on public repositories unless an Actions policy allows it
+# (every run ended in startup_failure, so the required check-labels never
+# reported). A branch of this repository gets the write token the labeler needs
+# on pull_request; a fork's PR gets a read-only one, so there the labeler is
+# skipped and the author adds the label by hand.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -13,7 +19,9 @@ jobs:
   labeler:
     # Only on content events: re-running on labeled/unlabeled would undo a
     # manual relabel (e.g. swapping docs+internal for feature).
-    if: contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action)
+    if: >-
+      contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action)
+      && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       pull-requests: write
@@ -30,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Pinned by digest (v1.6.115, the image :latest pointed at on
-      # 2026-09-20): this job runs with a token on pull_request_target.
+      # 2026-09-20): this job runs with the repository token.
       - uses: docker://agilepathway/pull-request-label-checker@sha256:253c71fe97d6ae19fff21608f1e10493ec322e7c95d4fed4695b2b8d11f58fb2
         with:
           one_of: breaking,security,feature,bug,refactor,upgrade,docs,internal
