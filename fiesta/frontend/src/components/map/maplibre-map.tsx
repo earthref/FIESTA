@@ -192,14 +192,16 @@ const regionLayers = (set: RegionSet): maplibregl.LayerSpecification[] => [
     filter: ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]],
     layout: { visibility: "none" },
     paint: {
-      "fill-color": ["case", ["any", SELECTED, HOVERED], areaColor(), "#ffffff"],
+      // Every outline that can be chosen is lightly tinted, so what can be
+      // clicked (and, with the blocks, what can't) shows at a glance.
+      "fill-color": areaColor(),
       "fill-opacity": [
         "case",
         SELECTED,
-        ["case", HOVERED, 0.5, 0.35],
+        ["case", HOVERED, 0.55, 0.4],
         HOVERED,
-        0.2,
-        0.04,
+        0.25,
+        0.12,
       ] as maplibregl.ExpressionSpecification,
     },
   } as maplibregl.FillLayerSpecification,
