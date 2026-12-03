@@ -45,7 +45,7 @@ import {
 import { type FacetValueDescription, usePluginFacetDescriptions } from "../plugins";
 import { type BrushRange, EChart, type EChartsOption } from "./echart";
 import { isLasso } from "./map/lasso";
-import type { GeoTool } from "./map/map-mode";
+import { GEO_TOOLS, type GeoTool, ToolButtons } from "./map/map-mode";
 import { type Area, WHOLE_GLOBE } from "./map/map-points";
 import { isPlate, isProvince, regionLabel, usePlates, useProvinces } from "./map/plates";
 import { type AreaRequest, SearchMap } from "./map/search-map";
@@ -1260,20 +1260,34 @@ const areaOf = (b: Bounds): Area | null => {
   return [west, south, east, north];
 };
 
-// What the map's Lasso, Plates and Blocks tools do.
-const TOOL_HINTS: Record<Exclude<GeoTool, "box">, string> = {
-  lasso:
+// What the Lasso, Plates and Blocks tools do, with the map and without it.
+const TOOL_HINTS: Record<Exclude<GeoTool, "box">, [string, string]> = {
+  lasso: [
     "Drag on the map to draw around the records you want; a new lasso replaces the last one, or hold Shift to add another.",
-  plates: "Click present-day plates on the map to select or deselect them (Bird 2003).",
-  blocks:
-    "Click cratons, blocks and terranes on the map to select or deselect them (Hasterok et al. 2022).",
+    "",
+  ],
+  plates: [
+    "Click present-day plates on the map to select or deselect them, or pick them from the list (Bird 2003).",
+    "Pick present-day plates from the list (Bird 2003).",
+  ],
+  blocks: [
+    "Click cratons, blocks and terranes on the map to select or deselect them, or pick them from the list (Hasterok et al. 2022).",
+    "Pick cratons, blocks and terranes from the list (Hasterok et al. 2022).",
+  ],
 };
 
+// No outlines (a stable default).
+const NO_CODES: string[] = [];
+
 /**
- * The geospatial area: its bounds as numbers, or present-day plates picked
- * from a list instead (`plates`, the level's area, not a plugin view's bbox:
- * records on any of them, outlined on the map; a plate turns the bounds off),
- * over the search's records on a map (with a level that has positions) with
+ * The geospatial area, chosen one way at a time by the Box / Lasso / Plates /
+ * Blocks buttons at the top (only the box on a plugin view's bbox, no lasso
+ * without a map), each showing its own inputs: the box's bounds as numbers;
+ * a lasso drawn on the map; present-day plates, or cratons, blocks and
+ * terranes, clicked on the map or picked from a list (`plates`, the level's
+ * area: records on any of the outlines chosen, lassos included). Both drafts
+ * are kept while switching, and Apply applies the one shown. The map shows
+ * the search's records (with a level that has positions) and, with the box,
  * the area to drag and resize. Opened without either, the map draws a default
  * area first (at most 20° each way, around the records or where most of them
  * are; see defaultArea) and fetches only the records inside it; Filter by area
@@ -1308,9 +1322,9 @@ export function GeoModal({
   onApply: (area: Area | null, plates: string[]) => void;
   onClose: () => void;
 }) {
+  // Both drafts are kept while the tools switch; Apply applies the tool's.
   const [draftPlates, setDraftPlates] = useState<string[]>(plates ?? []);
-  const byPlates = draftPlates.length > 0;
-  const [draft, setDraft] = useState<Area | null>(byPlates ? null : area);
+  const [draft, setDraft] = useState<Area | null>(plates?.length ? null : area);
   const plateList = usePlates(plates !== undefined);
   const provinceList = useProvinces(plates !== undefined);
   const [bounds, setBounds] = useState<Bounds>(boundsOf(draft));
@@ -1322,32 +1336,30 @@ export function GeoModal({
     setDraft(next);
     setBounds(boundsOf(next));
   };
-  // A plate turns the bounds off (and drops them).
-  const addPlate = (code: string) => {
-    setDraftPlates([...draftPlates, code]);
-    fromMap(null);
-  };
-  // What the map's drags and clicks do: opened on the kind of outline the
-  // filter has (a lasso, then plates, then blocks), else the box.
+  const addPlate = (code: string) => setDraftPlates([...draftPlates, code]);
+  // Which inputs show and what the map's drags and clicks do: opened on the
+  // kind of outline the filter has (a lasso, then plates, then blocks), else
+  // the box. A plugin view's bbox has only the box; no map, no lasso.
+  const tools = GEO_TOOLS.filter(([each]) => each !== "lasso" || level.geo);
   const [tool, setTool] = useState<GeoTool>(() =>
-    draftPlates.some(isLasso)
-      ? "lasso"
-      : draftPlates.some(isPlate)
-        ? "plates"
-        : draftPlates.some(isProvince)
-          ? "blocks"
-          : "box",
+    plates === undefined
+      ? "box"
+      : draftPlates.some(isLasso) && level.geo
+        ? "lasso"
+        : draftPlates.some(isPlate)
+          ? "plates"
+          : draftPlates.some(isProvince)
+            ? "blocks"
+            : "box",
   );
-  // Back to the box with nothing chosen, the default area is drawn again.
+  // Back to the box with none drawn, the default area is drawn again; away
+  // from it, a default area still to come isn't.
   const changeTool = (next: GeoTool) => {
     setTool(next);
-    if (next === "box" && !draft && draftPlates.length === 0 && level.geo) setRequest({});
+    if (next !== "box") setRequest(null);
+    else if (!draft && level.geo) setRequest({});
   };
-  // Outlines picked or drawn on the map; a new one drops the bounds.
-  const changeRegions = (next: string[]) => {
-    if (next.some((code) => !draftPlates.includes(code))) fromMap(null);
-    setDraftPlates(next);
-  };
+  const byBox = tool === "box";
   const typed = (key: keyof Bounds, value: string) => {
     const next = { ...bounds, [key]: value };
     setBounds(next);
@@ -1355,20 +1367,24 @@ export function GeoModal({
     if (parsed) setDraft(parsed);
   };
   const empty = Object.values(bounds).every((v) => v.trim() === "");
-  const invalid = !byPlates && !empty && !areaOf(bounds);
+  const invalid = byBox && !empty && !areaOf(bounds);
+  // What Apply applies: the box's bounds, or the outlines chosen (lassos,
+  // plates and blocks: records on any of them).
+  const nextArea = byBox && !empty ? draft : null;
+  const nextPlates = byBox ? NO_CODES : draftPlates;
   const changed =
-    JSON.stringify(draft) !== JSON.stringify(area) ||
-    JSON.stringify(draftPlates) !== JSON.stringify(plates ?? []);
+    JSON.stringify(nextArea) !== JSON.stringify(area) ||
+    JSON.stringify(nextPlates) !== JSON.stringify(plates ?? []);
+  const chosen = nextPlates.length;
   const boundInput = (key: keyof Bounds, name: string, placeholder: string) => (
     <label className="flex items-center gap-1.5">
-      <span className={cx("w-12", byPlates ? "text-gray-400" : "text-ink-muted")}>{name}</span>
+      <span className="w-12 text-ink-muted">{name}</span>
       <input
         type="number"
         value={bounds[key]}
         placeholder={placeholder}
-        disabled={byPlates}
         onChange={(event) => typed(key, event.target.value)}
-        className={cx(inputClass, "w-28 disabled:opacity-50")}
+        className={cx(inputClass, "w-28")}
       />
     </label>
   );
@@ -1386,32 +1402,34 @@ export function GeoModal({
             fromMap(null);
             setDraftPlates([]);
           }}
-          clearDisabled={!draft && empty && !byPlates}
+          clearDisabled={!draft && empty && draftPlates.length === 0}
           onCancel={onClose}
-          onApply={() => onApply(empty || byPlates ? null : draft, draftPlates)}
-          applyDisabled={invalid || (!changed && !(empty && area))}
+          onApply={() => onApply(nextArea, nextPlates)}
+          applyDisabled={invalid || !changed}
         />
       }
     >
       <div className="flex flex-col gap-3 text-[13px] text-ink">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {boundInput("north", "North", "90")}
-          {boundInput("south", "South", "-90")}
-          {boundInput("west", "West", "-180")}
-          {boundInput("east", "East", "180")}
-          <button
-            type="button"
-            disabled={byPlates}
-            onClick={() => fromMap(WHOLE_GLOBE)}
-            className="cursor-pointer text-node-ink hover:underline disabled:cursor-default disabled:text-gray-400 disabled:no-underline"
-          >
-            Whole globe
-          </button>
-        </div>
-        {plates !== undefined && (
+        {plates !== undefined && <ToolButtons tool={tool} setTool={changeTool} options={tools} />}
+        {tool === "box" && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {boundInput("north", "North", "90")}
+            {boundInput("south", "South", "-90")}
+            {boundInput("west", "West", "-180")}
+            {boundInput("east", "East", "180")}
+            <button
+              type="button"
+              onClick={() => fromMap(WHOLE_GLOBE)}
+              className="cursor-pointer text-node-ink hover:underline"
+            >
+              Whole globe
+            </button>
+          </div>
+        )}
+        {tool === "plates" && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex items-center gap-1.5">
-              <span className="w-12 text-ink-muted">Plates</span>
+              <span className="text-ink-muted">Plates</span>
               <select
                 value=""
                 disabled={!plateList.data}
@@ -1426,9 +1444,9 @@ export function GeoModal({
                     ? "Loading plates…"
                     : plateList.error
                       ? "The plates could not be loaded"
-                      : byPlates
+                      : draftPlates.some(isPlate)
                         ? "Add another plate…"
-                        : "Filter by plate instead…"}
+                        : "Add a plate…"}
                 </option>
                 {(plateList.data?.plates ?? [])
                   .filter((plate) => !draftPlates.includes(plate.code))
@@ -1439,8 +1457,12 @@ export function GeoModal({
                   ))}
               </select>
             </label>
+          </div>
+        )}
+        {tool === "blocks" && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex items-center gap-1.5">
-              <span className="text-ink-muted">Cratons and blocks</span>
+              <span className="text-ink-muted">Cratons, blocks and terranes</span>
               <select
                 value=""
                 disabled={!provinceList.data}
@@ -1466,16 +1488,16 @@ export function GeoModal({
                   ))}
               </select>
             </label>
+          </div>
+        )}
+        {/* Every outline chosen, whichever tool chose it: records on any of them match. */}
+        {!byBox && draftPlates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {draftPlates.map((code) => (
               <Chip
                 key={code}
                 label={regionLabel(code, plateList.data, provinceList.data)}
-                onRemove={() => {
-                  const rest = draftPlates.filter((other) => other !== code);
-                  setDraftPlates(rest);
-                  // The last one gone, the bounds are back with the default area.
-                  if (rest.length === 0 && tool === "box" && level.geo) setRequest({});
-                }}
+                onRemove={() => setDraftPlates(draftPlates.filter((other) => other !== code))}
               />
             ))}
           </div>
@@ -1487,13 +1509,11 @@ export function GeoModal({
           </p>
         ) : (
           <p className="text-[13px] text-ink-muted">
-            {level.geo && plates !== undefined && tool !== "box"
-              ? `${TOOL_HINTS[tool]}${byPlates ? ` Records on any of the ${draftPlates.length === 1 ? "outline" : `${draftPlates.length} outlines`} chosen match.` : ""}`
-              : byPlates
-                ? `Records on ${draftPlates.length === 1 ? "this present-day outline" : "any of these present-day outlines"} (plates: Bird 2003; cratons, blocks and terranes: Hasterok et al. 2022). Remove ${draftPlates.length === 1 ? "it" : "them"} to filter by bounds instead.`
-                : level.geo
-                  ? `Drag the outline on the map or its corners, or type the bounds${plates !== undefined ? ", or pick a plate instead" : ""}. Filter by area draws a new one.`
-                  : `Type the bounds in degrees${plates !== undefined ? ", or pick a plate instead" : ""}.`}
+            {!byBox
+              ? `${TOOL_HINTS[tool][level.geo ? 0 : 1]}${chosen === 1 ? " Records on the outline chosen match." : chosen > 1 ? ` Records on any of the ${chosen} outlines chosen match.` : ""}`
+              : level.geo
+                ? "Drag the outline on the map or its corners, or type the bounds. Filter by area draws a new one."
+                : "Type the bounds in degrees."}
           </p>
         )}
         {level.geo && (
@@ -1504,19 +1524,18 @@ export function GeoModal({
               ranges={ranges}
               filters={filters}
               has={has}
-              area={draft}
-              plates={draftPlates}
+              area={byBox ? draft : null}
+              plates={nextPlates}
               editArea
-              areaDisabled={byPlates}
+              areaDisabled={!byBox}
               onAreaChange={fromMap}
-              areaRequest={request}
+              areaRequest={byBox ? request : null}
               onRequestArea={() => setRequest({})}
               onAreaRequestDone={() => setRequest(null)}
               onSelect={() => {}}
               color={color}
               tool={plates !== undefined ? tool : undefined}
-              onToolChange={changeTool}
-              onRegionsChange={changeRegions}
+              onRegionsChange={setDraftPlates}
             />
           </div>
         )}

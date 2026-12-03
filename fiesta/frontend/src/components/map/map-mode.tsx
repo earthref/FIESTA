@@ -104,8 +104,8 @@ export function ModeButtons({
   return <ButtonGroup options={MODES} value={mode} setValue={setMode} {...counts} />;
 }
 
-/** What dragging or clicking on the Geospatial filter's map does: drag a
- * Box, draw a Lasso, or pick Plates or Blocks (cratons, blocks and terranes). */
+/** How the Geospatial filter selects: a Box (bounds), a Lasso drawn on its
+ * map, or Plates or Blocks (cratons, blocks and terranes) picked. */
 export type GeoTool = "box" | "lasso" | "plates" | "blocks";
 export const GEO_TOOLS: [GeoTool, string][] = [
   ["box", "Box"],
@@ -114,15 +114,17 @@ export const GEO_TOOLS: [GeoTool, string][] = [
   ["blocks", "Blocks"],
 ];
 
-/** The Box / Lasso / Plates / Blocks buttons. */
+/** The Box / Lasso / Plates / Blocks buttons (`options`, by default all). */
 export function ToolButtons({
   tool,
   setTool,
+  options = GEO_TOOLS,
 }: {
   tool: GeoTool;
   setTool: (tool: GeoTool) => void;
+  options?: [GeoTool, string][];
 }) {
-  return <ButtonGroup options={GEO_TOOLS} value={tool} setValue={setTool} />;
+  return <ButtonGroup options={options} value={tool} setValue={setTool} />;
 }
 
 /** The Earth / Moon buttons, for `bodies` (in BODIES order); none

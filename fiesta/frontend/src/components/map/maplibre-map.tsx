@@ -26,8 +26,9 @@ import {
   spotName,
 } from "./map-points";
 import { isOccluded, mapSize } from "./map-view";
-import { loadPlates, PLATE_COLOR, type RegionFeatures } from "./plates";
+import { loadPlates, PLATE_COLOR } from "./plates";
 import { createPolarCapsLayer } from "./polar-caps";
+import { REGION_SETS, type RegionFeatures, type RegionSet } from "./regions";
 
 // MapLibre 6 can't find its worker inside a bundle: Vite bundles it as an
 // asset under the build base, and this is its URL.
@@ -169,6 +170,52 @@ const wrap180 = (degrees: number) => (((degrees % 360) + 540) % 360) - 180;
 // A region's tooltip on the Geospatial filter's map: its name and what a click does.
 const regionTooltip = ({ name, selected }: { name: string; selected: boolean }) =>
   `<b>${escapeHtml(name)}</b><br/><span style="color:#6b7280">Click to ${selected ? "deselect" : "select"}</span>`;
+// No region sets, none selected (stable defaults).
+const NO_REGION_SETS: Partial<Record<RegionSet, RegionFeatures>> = {};
+const NO_REGIONS: string[] = [];
+// A region set's sources (its outlines; its names) and their layers' ids.
+const regionSource = (set: RegionSet) => `regions-${set}`;
+const regionLabelSource = (set: RegionSet) => `region-labels-${set}`;
+const HOVERED: maplibregl.ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
+const SELECTED: maplibregl.ExpressionSpecification = [
+  "boolean",
+  ["feature-state", "selected"],
+  false,
+];
+// A set's fill (faint, stronger hovered, strongest selected) and boundaries
+// (white, the node's colour hovered or selected), hidden until it's shown.
+const regionLayers = (set: RegionSet): maplibregl.LayerSpecification[] => [
+  {
+    id: `${regionSource(set)}-fill`,
+    type: "fill",
+    source: regionSource(set),
+    filter: ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]],
+    layout: { visibility: "none" },
+    paint: {
+      "fill-color": ["case", ["any", SELECTED, HOVERED], areaColor(), "#ffffff"],
+      "fill-opacity": [
+        "case",
+        SELECTED,
+        ["case", HOVERED, 0.5, 0.35],
+        HOVERED,
+        0.2,
+        0.04,
+      ] as maplibregl.ExpressionSpecification,
+    },
+  } as maplibregl.FillLayerSpecification,
+  {
+    id: `${regionSource(set)}-edge`,
+    type: "line",
+    source: regionSource(set),
+    filter: ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]],
+    layout: { visibility: "none" },
+    paint: {
+      "line-color": ["case", ["any", SELECTED, HOVERED], areaColor(), "#ffffff"],
+      "line-width": ["case", HOVERED, 2.5, 1],
+      "line-opacity": 0.9,
+    },
+  } as maplibregl.LineLayerSpecification,
+];
 
 // Where a view looks to show the points' centre of mass: in the globe and
 // Mercator views, their centre; in the pole views, with the pole still
@@ -620,10 +667,13 @@ const MapLibreMap: FC<{
   // toggle turns them on and off either way. In `plateColor`.
   plates?: boolean;
   plateColor?: string;
-  // Outlines to pick from (the Geospatial filter's plates or blocks): filled,
-  // outlined and named, the selected ones in the node's colour; hovering one
+  // Outlines to pick from (the Geospatial filter's plates and blocks, each
+  // sent to the map once), the set shown (none by default): filled, outlined
+  // and named, the `selectedRegions` in the node's colour; hovering one
   // highlights it and clicking it calls onRegionClick with its code.
-  regions?: RegionFeatures | null;
+  regionSets?: Partial<Record<RegionSet, RegionFeatures>>;
+  regionsShown?: RegionSet | null;
+  selectedRegions?: string[];
   onRegionClick?: (code: string) => void;
   // Dragging draws a lasso instead of moving the map; onLasso gets its
   // vertices (lasso.ts) when the drag ends, and whether Shift was held.
@@ -647,15 +697,21 @@ const MapLibreMap: FC<{
   pointRadius = 3,
   plates = false,
   plateColor = PLATE_COLOR,
-  regions,
+  regionSets = NO_REGION_SETS,
+  regionsShown = null,
+  selectedRegions = NO_REGIONS,
   onRegionClick,
   lasso = false,
   onLasso,
 }) => {
-  const regionsRef = useRef(regions ?? null);
-  regionsRef.current = regions ?? null;
+  const regionSetsRef = useRef(regionSets);
+  regionSetsRef.current = regionSets;
+  const regionsShownRef = useRef(regionsShown);
+  regionsShownRef.current = regionsShown;
+  const selectedRegionsRef = useRef(selectedRegions);
+  selectedRegionsRef.current = selectedRegions;
   // Shows the latest regions once the style has loaded.
-  const setRegionsRef = useRef<(() => void) | null>(null);
+  const syncRegionsRef = useRef<(() => void) | null>(null);
   const onRegionClickRef = useRef(onRegionClick);
   onRegionClickRef.current = onRegionClick;
   const lassoRef = useRef({ on: lasso, onLasso });
@@ -814,8 +870,15 @@ const MapLibreMap: FC<{
           points: { type: "geojson", data: collection([]) },
           area: { type: "geojson", data: collection([]) },
           context: { type: "geojson", data: collection([]) },
-          regions: { type: "geojson", data: collection([]), promoteId: "code" },
-          "region-labels": { type: "geojson", data: collection([]) },
+          ...Object.fromEntries(
+            REGION_SETS.flatMap((set) => [
+              [regionSource(set), { type: "geojson", data: collection([]), promoteId: "code" }],
+              [
+                regionLabelSource(set),
+                { type: "geojson", data: collection([]), promoteId: "code" },
+              ],
+            ]),
+          ),
           lasso: { type: "geojson", data: collection([]) },
         },
         layers: [
@@ -849,49 +912,10 @@ const MapLibreMap: FC<{
                 },
               ]
             : []),
-          // The regions to pick: a faint fill (stronger hovered, strongest
-          // selected) and their boundaries, in the node's colour once
-          // hovered or selected.
-          {
-            id: "regions-fill",
-            type: "fill",
-            source: "regions",
-            filter: ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]],
-            paint: {
-              "fill-color": [
-                "case",
-                ["get", "selected"],
-                areaColor(),
-                ["boolean", ["feature-state", "hover"], false],
-                areaColor(),
-                "#ffffff",
-              ],
-              "fill-opacity": [
-                "case",
-                ["get", "selected"],
-                ["case", ["boolean", ["feature-state", "hover"], false], 0.5, 0.35],
-                ["boolean", ["feature-state", "hover"], false],
-                0.2,
-                0.04,
-              ],
-            },
-          },
-          {
-            id: "regions-edge",
-            type: "line",
-            source: "regions",
-            filter: ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]],
-            paint: {
-              "line-color": [
-                "case",
-                ["any", ["get", "selected"], ["boolean", ["feature-state", "hover"], false]],
-                areaColor(),
-                "#ffffff",
-              ],
-              "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, 1],
-              "line-opacity": 0.9,
-            },
-          },
+          // The regions to pick, a set at a time: a faint fill (stronger
+          // hovered, strongest selected) and their boundaries, in the node's
+          // colour once hovered or selected.
+          ...REGION_SETS.flatMap((set) => regionLayers(set)),
           {
             id: "context-points",
             type: "circle",
@@ -1014,24 +1038,31 @@ const MapLibreMap: FC<{
       map.setGlyphs(loaded.glyphs);
       if (body === "earth") addEarthLabels(loaded);
       // The regions' names (the Geospatial filter's plates or blocks), the
-      // selected ones first where they collide.
-      map.addLayer({
-        id: "region-labels",
-        type: "symbol",
-        source: "region-labels",
-        layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 12,
-          "text-max-width": 8,
-          "symbol-sort-key": ["case", ["get", "selected"], 0, 1],
-        },
-        paint: {
-          "text-color": ["case", ["get", "selected"], areaColor(), "#1f2937"],
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.5,
-        },
-      });
+      // selected ones in the node's colour.
+      for (const set of REGION_SETS) {
+        map.addLayer({
+          id: regionLabelSource(set),
+          type: "symbol",
+          source: regionLabelSource(set),
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 12,
+            "text-max-width": 8,
+            visibility: regionsShownRef.current === set ? "visible" : "none",
+          },
+          paint: {
+            "text-color": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              areaColor(),
+              "#1f2937",
+            ],
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 1.5,
+          },
+        });
+      }
       // The records' names, over everything (and not turned off with the
       // basemap's labels), on a white box like the tooltip's.
       if (labelPoints) {
@@ -1232,45 +1263,72 @@ const MapLibreMap: FC<{
       );
     };
 
-    // The regions to pick, the one under the pointer (its feature state), and
-    // the one whose tooltip is up.
-    let hovered: string | null = null;
+    // The regions to pick. Each set's outlines go to the map once (MapLibre
+    // tiles them again on every setData); switching sets only shows one and
+    // hides the other, and selecting one sets its feature state. Also the one
+    // under the pointer (its feature state) and the one whose tooltip is up.
+    let hovered: { set: RegionSet; code: string } | null = null;
     let tipRegion: string | null = null;
-    const hover = (code: string | null) => {
-      if (code === hovered) return;
-      if (hovered !== null)
-        map.setFeatureState({ source: "regions", id: hovered }, { hover: false });
-      hovered = code;
-      if (code !== null) map.setFeatureState({ source: "regions", id: code }, { hover: true });
+    const sent: Partial<Record<RegionSet, RegionFeatures>> = {};
+    let selected = new Set<string>();
+    let shownSet: RegionSet | null = null;
+    const hover = (next: { set: RegionSet; code: string } | null) => {
+      if (next?.set === hovered?.set && next?.code === hovered?.code) return;
+      if (hovered) setRegionState(hovered.set, hovered.code, { hover: false });
+      hovered = next;
+      if (next) setRegionState(next.set, next.code, { hover: true });
     };
-    const setRegions = () => {
-      const shown = regionsRef.current;
-      (map.getSource("regions") as maplibregl.GeoJSONSource).setData(
-        shown?.shapes ?? collection([]),
-      );
-      (map.getSource("region-labels") as maplibregl.GeoJSONSource).setData(
-        shown?.labels ?? collection([]),
-      );
-      // setData keeps feature states, so the hovered one stays lit while it's
-      // still shown (selected or deselected); gone (another tool), so is its tooltip.
-      const isShown = (code: string | null) =>
-        code !== null && Boolean(shown?.shapes.features.some((f) => f.properties?.code === code));
-      if (hovered !== null && !isShown(hovered)) hover(null);
-      if (tipRegion !== null && !isShown(tipRegion)) {
-        tipRegion = null;
-        tooltip.hide();
+    const setRegionState = (set: RegionSet, code: string, state: Record<string, boolean>) => {
+      map.setFeatureState({ source: regionSource(set), id: code }, state);
+      map.setFeatureState({ source: regionLabelSource(set), id: code }, state);
+    };
+    const syncRegions = () => {
+      const sets = regionSetsRef.current;
+      for (const set of REGION_SETS) {
+        const features = sets[set];
+        if (!features || sent[set] === features) continue;
+        sent[set] = features;
+        (map.getSource(regionSource(set)) as maplibregl.GeoJSONSource).setData(features.shapes);
+        (map.getSource(regionLabelSource(set)) as maplibregl.GeoJSONSource).setData(
+          features.labels,
+        );
+        // A set sent again (another list) takes the selection afresh.
+        for (const code of selected) setRegionState(set, code, { selected: true });
+      }
+      const next = new Set(selectedRegionsRef.current);
+      for (const set of REGION_SETS) {
+        if (!sent[set]) continue;
+        for (const code of selected)
+          if (!next.has(code)) setRegionState(set, code, { selected: false });
+        for (const code of next)
+          if (!selected.has(code)) setRegionState(set, code, { selected: true });
+      }
+      selected = next;
+      const shown = regionsShownRef.current;
+      if (shown !== shownSet) {
+        shownSet = shown;
+        for (const set of REGION_SETS) {
+          const visibility = set === shown ? "visible" : "none";
+          for (const layer of [`${regionSource(set)}-fill`, `${regionSource(set)}-edge`])
+            map.setLayoutProperty(layer, "visibility", visibility);
+          if (map.getLayer(regionLabelSource(set)))
+            map.setLayoutProperty(regionLabelSource(set), "visibility", visibility);
+        }
+        // Another set (or none): the hovered one and its tooltip go.
+        if (hovered && hovered.set !== shown) hover(null);
+        if (tipRegion !== null) {
+          tipRegion = null;
+          tooltip.hide();
+        }
       }
     };
     const regionAt = (point: maplibregl.PointLike) => {
-      if (!regionsRef.current) return null;
-      const [feature] = map.queryRenderedFeatures(point, { layers: ["regions-fill"] });
-      return feature
-        ? {
-            code: String(feature.properties.code),
-            name: String(feature.properties.name),
-            selected: Boolean(feature.properties.selected),
-          }
-        : null;
+      const set = regionsShownRef.current;
+      if (!set || !sent[set]) return null;
+      const [feature] = map.queryRenderedFeatures(point, { layers: [`${regionSource(set)}-fill`] });
+      if (!feature) return null;
+      const code = String(feature.properties.code);
+      return { set, code, name: String(feature.properties.name), selected: selected.has(code) };
     };
 
     // Points (and the view on them) that arrived while the style was loading.
@@ -1295,8 +1353,8 @@ const MapLibreMap: FC<{
       syncArea();
       setContextRef.current = setContext;
       setContext();
-      setRegionsRef.current = setRegions;
-      setRegions();
+      syncRegionsRef.current = syncRegions;
+      syncRegions();
       const linesLayer = createLinesLayer("lines", !globe);
       linesLayer.setLines(linesRef.current);
       map.addLayer(linesLayer, "context-points");
@@ -1760,7 +1818,7 @@ const MapLibreMap: FC<{
       const dot = members || viewMoving(e) ? undefined : dotTest(e);
       // A region to pick, under no record.
       const region = members || dot || viewMoving(e) ? null : regionAt(e.point);
-      hover(region?.code ?? null);
+      hover(region ? { set: region.set, code: region.code } : null);
       const html = members
         ? markerTooltip(members)
         : dot
@@ -1831,7 +1889,7 @@ const MapLibreMap: FC<{
       setPointsRef.current = null;
       syncAreaRef.current = null;
       setContextRef.current = null;
-      setRegionsRef.current = null;
+      syncRegionsRef.current = null;
       linesLayerRef.current = null;
       removed = true;
       attributionObserver.disconnect();
@@ -1872,10 +1930,10 @@ const MapLibreMap: FC<{
     setContextRef.current?.();
   }, [context]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the regions reach the map through regionsRef
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the regions reach the map through their refs
   useEffect(() => {
-    setRegionsRef.current?.();
-  }, [regions]);
+    syncRegionsRef.current?.();
+  }, [regionSets, regionsShown, selectedRegions]);
 
   useEffect(() => {
     linesLayerRef.current?.setLines(allLines);
