@@ -48,6 +48,33 @@ def test_parse_rejects_garbage():
         parse_text("not a valid header\nfoo\tbar\n")
 
 
+def test_parse_line_endings_blank_lines_and_shared_values():
+    """The parser reads a line at a time: CRLF, CR and LF end lines alike,
+    blank lines around a block are not its lines, errors name the file's line,
+    and a value repeated down a column is one string, not one per cell."""
+    text = (
+        "﻿\r\ntab delimited\tsites\r\nsite\tcitations\r\n"
+        "S1\tThis study\rS2\tThis study\n\n>>>>>>>>>>\n\ntab\tsamples\nsample\tsite\nA\tS1\n\n"
+    )
+    parsed = parse_text(text)
+    assert parsed.tables == {
+        "sites": [
+            {"site": "S1", "citations": "This study"},
+            {"site": "S2", "citations": "This study"},
+        ],
+        "samples": [{"sample": "A", "site": "S1"}],
+    }
+    assert parsed.row_ids == {"sites": [1, 2], "samples": [3]}
+    sites = parsed.tables["sites"]
+    assert sites[0]["citations"] is sites[1]["citations"]
+    with pytest.raises(ParseError) as error:
+        parse_text("tab\tsites\nsite\nS1\n>>>>>>>>>>\n\ntab\tsamples\n\n\n")
+    assert error.value.line == 6 and "no column header row" in error.value.message
+    with pytest.raises(ParseError) as error:
+        parse_text("tab\tsites\r\nsite\r\nS1\tS2\r\n")
+    assert error.value.line == 3
+
+
 def test_parse_empty_column_name():
     # A trailing tab in the header is not a column; a blank header cell over real
     # values (legacy MagIC 11881) keeps them under a placeholder that validation
@@ -1544,7 +1571,9 @@ def test_search_never_returns_private_keys():
 
     for query in (None, 'private_key:"00000000-0000-0000-0000-000000000000"', "basalt"):
         body = build_search_body(table="contribution", query=query)
-        assert body["_source"] == {"excludes": ["summary.contribution._private_key"]}
+        assert "summary.contribution._private_key" in body["_source"]["excludes"]
+        # The indexing run's generation is bookkeeping, never returned either.
+        assert "summary.contribution._index_gen" in body["_source"]["excludes"]
 
 
 def test_search_tokens_wildcards_and_radius():

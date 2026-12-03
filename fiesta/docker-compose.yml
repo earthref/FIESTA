@@ -167,6 +167,18 @@ services:
       mailpit:
         condition: service_healthy
 
+  # Validation and search indexing (the outbox), its own process: see
+  # docs/deployment.md "The outbox worker".
+  outbox-worker:
+    build: ./fiesta/backend
+    environment: *backend-env
+    volumes:
+      - ./configurations:/config:ro
+    command: fiesta outbox-worker
+    depends_on:
+      api:
+        condition: service_healthy
+
   # ---- The frontend (every node in FIESTA_NODE, each under /<Key>/) ---------
   # One image, built at "/"; nginx serves the SPA for every listed node and
   # proxies /v2/ to the API. The SPA reads its node from the first path segment.

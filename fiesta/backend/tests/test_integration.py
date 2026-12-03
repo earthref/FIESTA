@@ -603,7 +603,8 @@ async def test_reindex_removes_only_stale_docs_and_verify_index_repairs(tmp_path
 
 @pytest.mark.asyncio
 async def test_real_worker_process(tmp_path):
-    """Exercise the actual worker/outbox subprocess rather than invoking drain."""
+    """Exercise the actual outbox worker process (and its child processes)
+    rather than invoking drain."""
     import sys
 
     from fiesta.apps.api import create_app
@@ -618,7 +619,7 @@ async def test_real_worker_process(tmp_path):
     app = create_app()
     with (tmp_path / "worker.log").open("w+") as log:
         worker = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "fiesta.cli", "worker", stdout=log, stderr=log
+            sys.executable, "-m", "fiesta.cli", "outbox-worker", stdout=log, stderr=log
         )
         try:
             async with (
@@ -644,7 +645,8 @@ async def test_real_worker_process(tmp_path):
                     headers={"Idempotency-Key": str(uuid.uuid4())},
                 )
                 assert response.status_code == 200, response.text
-                for _ in range(60):
+                # The outbox worker spawns a child process for the event first.
+                for _ in range(120):
                     response = await client.get(base)
                     if response.json()["indexing_status"] == "indexed":
                         break

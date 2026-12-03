@@ -107,7 +107,7 @@ infra: ## Start only the infrastructure (postgres, opensearch, rustfs, mailpit)
 # docker-compose.yml gives the containers, pointed at the host ports `make infra`
 # publishes (overridable in .env), so they share the compose stack's data and
 # local login and seeding work. With ENV_FILE, `make fiesta` reads only that file.
-HOST_DEV := backend-dev worker-dev $(if $(OPS_ENV_FILE),,fiesta)
+HOST_DEV := backend-dev worker-dev outbox-dev $(if $(OPS_ENV_FILE),,fiesta)
 $(HOST_DEV): export FIESTA_ENVIRONMENT := development
 $(HOST_DEV): export FIESTA_S3_BUCKET := fiesta-local
 $(HOST_DEV): export FIESTA_DATABASE_URL := postgresql+asyncpg://fiesta:$(or $(POSTGRES_PASSWORD),fiesta)@localhost:$(or $(POSTGRES_PORT),5432)/fiesta
@@ -132,6 +132,10 @@ fiesta: ## Run the CLI on the host: make fiesta ARGS="legacy-inventory karar --o
 .PHONY: worker-dev
 worker-dev: ## Run the job worker locally (every node in FIESTA_NODE)
 	cd fiesta/backend && FIESTA_CONFIG_FILE=../../configurations/fiesta.yaml FIESTA_NODE=$(FIESTA_NODE) FIESTA_CONTRIBUTIONS_MODE=$(or $(FIESTA_CONTRIBUTIONS_MODE),public) uv run fiesta worker
+
+.PHONY: outbox-dev
+outbox-dev: ## Run the outbox worker locally (validation and search indexing, every node in FIESTA_NODE)
+	cd fiesta/backend && FIESTA_CONFIG_FILE=../../configurations/fiesta.yaml FIESTA_NODE=$(FIESTA_NODE) FIESTA_CONTRIBUTIONS_MODE=$(or $(FIESTA_CONTRIBUTIONS_MODE),public) uv run fiesta outbox-worker
 
 .PHONY: frontend-dev
 frontend-dev: ## Run the Vite dev server on :5173 for every node in FIESTA_NODE (/<Key>/; proxies /v2 to localhost:API_PORT)

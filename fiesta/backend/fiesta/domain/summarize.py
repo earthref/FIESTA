@@ -548,8 +548,8 @@ def summarize_stream(
     # box), those of the records below it once every level is read, so it is
     # mapped where its sites are. Its box's centre, or its ancestor's
     # position, only without any.
-    placements: list[dict[str, Any]] = []
-    named: dict[tuple[str, str], dict[str, Any]] = {}
+    placements: list[_Placement] = []
+    named: dict[tuple[str, str], _Placement] = {}
     # Each named record's geography, own and inherited, for the levels below
     # it ({("sites", "S1"): (("location", {...}), ...)}).
     inherited: dict[tuple[str, str], tuple[tuple[str, frozenset], ...]] = {}
@@ -645,14 +645,6 @@ def summarize_stream(
                 )
             if geo is not None and name not in (None, ""):
                 positions.setdefault(level, {}).setdefault(str(name), geo)
-            # Its doc is built when it is yielded, from these (`record_doc`).
-            record = {
-                "level": level,
-                "group": group,
-                "columns_def": columns_def,
-                "number_columns": number_columns,
-                "above": above,
-            }
             # The nearest record above it that it names.
             parent = next(
                 (
@@ -662,20 +654,26 @@ def summarize_stream(
                 ),
                 None,
             )
-            placement = {"record": record, "body": body, "points": points, "own": own, "geo": geo}
             own_intervals = _Intervals()
             own_intervals.add_rows(node, group, level)
+            # Its doc is built when it is yielded, from this (`_record_doc`).
             placements.append(
-                {
-                    **placement,
-                    "parent": parent,
-                    "below": dict(points),
-                    "has": {level: own_has},
-                    "intervals": own_intervals,
-                    "intervals_below": _Intervals(),
-                }
+                _Placement(
+                    level=level,
+                    group=group,
+                    columns_def=columns_def,
+                    number_columns=number_columns,
+                    above=above,
+                    body=body,
+                    points=points or _NO_POINTS,
+                    own=own,
+                    geo=geo,
+                    parent=parent,
+                    area=level in areas,
+                    own_has=own_has,
+                    intervals=own_intervals if own_intervals.blocks else None,
+                )
             )
-            placements[-1]["area"] = level in areas
             if name not in (None, ""):
                 named.setdefault((level, str(name)), placements[-1])
 
@@ -697,29 +695,36 @@ def summarize_stream(
                     None,
                 )
                 if target is not None:
-                    target["intervals"].add_rows(node, [row], table)
+                    target.intervals_to_write().add_rows(node, [row], table)
 
     # The deepest records first, so each passes its descendants' points on too
     # (a sample's through its site to its location).
     # Their columns with data too (a measurement's through its specimen, ...),
     # and their intervals (a location without an age of its own has its sites').
     for placement in reversed(placements):
-        if (above := placement["parent"]) is not None:
-            above["intervals_below"].update(placement["intervals"])
-            above["intervals_below"].update(placement["intervals_below"])
-            for table, columns in placement["has"].items():
-                held = above["has"].get(table)
+        if (above := placement.parent) is not None:
+            for intervals in (placement.intervals, placement.intervals_below):
+                if intervals is not None and intervals.blocks:
+                    if above.intervals_below is None:
+                        above.intervals_below = _Intervals()
+                    above.intervals_below.update(intervals)
+            for table, columns in placement.has.items():
+                held = above.has_below.get(table) if above.has_below else None
                 if held is None or not columns <= held:
-                    above["has"][table] = share(columns if held is None else held | columns)
-            for key, point in placement["below"].items():
-                if len(above["below"]) >= MAX_GEO_POINTS:
-                    break
-                above["below"].setdefault(key, point)
+                    if above.has_below is None:
+                        above.has_below = {}
+                    above.has_below[table] = share(columns if held is None else held | columns)
+            if placement.below:
+                below = above.below_to_write()
+                for key, point in placement.below.items():
+                    if len(below) >= MAX_GEO_POINTS:
+                        break
+                    below.setdefault(key, point)
     # The contribution's: every record's points, or its own box's centre.
     points: dict[PointKey, dict] = {}
     for placement in placements:
-        mapped = placement["below" if placement["area"] else "points"]
-        own, body = placement["own"], placement["body"]
+        mapped = placement.below if placement.area else placement.points
+        own, body = placement.own, placement.body
         for key, point in (mapped or ({_point_key(own, body): own} if own else {})).items():
             if len(points) < MAX_GEO_POINTS:
                 points.setdefault(key, point)
@@ -744,33 +749,88 @@ def summarize_stream(
     }
 
 
+class _Placement:
+    """One hierarchy record, as `summarize_stream`'s first pass keeps it until
+    its doc is built: slots, not dicts, and the parts most records never fill
+    (their descendants' points, columns with data and intervals) made only
+    when written. A large contribution has one per row (MagIC 16798: 775k),
+    and their dicts took over 1 GB."""
+
+    __slots__ = (
+        "level",
+        "group",
+        "columns_def",
+        "number_columns",
+        "above",
+        "body",
+        "points",
+        "own",
+        "geo",
+        "parent",
+        "area",
+        "own_has",
+        "has_below",
+        "intervals",
+        "intervals_below",
+        "_below",
+    )
+
+    def __init__(self, **values):
+        self.has_below = self.intervals_below = self._below = None
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    @property
+    def below(self) -> dict:
+        """Its own points and its descendants' (read only)."""
+        return self.points if self._below is None else self._below
+
+    def below_to_write(self) -> dict:
+        if self._below is None:
+            self._below = dict(self.points)
+        return self._below
+
+    @property
+    def has(self) -> dict:
+        """Its columns with data, by table: its level's, then its descendants'."""
+        return {self.level: self.own_has, **(self.has_below or {})}
+
+    def intervals_to_write(self) -> "_Intervals":
+        if self.intervals is None:
+            self.intervals = _Intervals()
+        return self.intervals
+
+
+_NO_POINTS: dict = {}  # a record's points when it has none (never written)
+
+
 def _record_doc(
-    node: NodeConfig, contribution_summary: dict, row_ids: dict[int, int], placement: dict
+    node: NodeConfig, contribution_summary: dict, row_ids: dict[int, int], placement: _Placement
 ) -> dict:
     """A hierarchy record's doc from what `summarize_stream`'s first pass kept
     of it (its rows, the geography it inherits, and its and its descendants'
     points, columns with data and intervals)."""
-    record = placement["record"]
-    level, group = record["level"], record["group"]
+    level, group = placement.level, placement.group
     merged = merge_rows(group)
     row_all: dict[str, set] = {}
-    _collect_all(record["columns_def"], group, row_all)
-    for column, values in record["above"]:
+    _collect_all(placement.columns_def, group, row_all)
+    for column, values in placement.above:
         bucket = row_all.setdefault(column, set())
         if len(bucket) < MAX_ALL_VALUES:
             bucket.update(values)
     row_numbers = _Numbers()
-    row_numbers.add_rows(node, record["number_columns"], group)
+    row_numbers.add_rows(node, placement.number_columns, group)
     summary = {
         "contribution": contribution_summary,
         level: {**merged, "_n_results": len(group)},
         "_all": _finalize_all(row_all, None),
         **_num_block(row_numbers),
     }
-    summary.update(_has_block(placement["has"]))
-    summary.update((placement["intervals"] or placement["intervals_below"]).finalize())
-    mapped = placement["below" if placement["area"] else "points"]
-    geo, body = placement["geo"], placement["body"]
+    summary.update(_has_block(placement.has))
+    intervals = placement.intervals if placement.intervals else placement.intervals_below
+    summary.update(intervals.finalize() if intervals is not None else {})
+    mapped = placement.below if placement.area else placement.points
+    geo, body = placement.geo, placement.body
     summary["_all"].update(_placements(mapped) if mapped else placed(geo, body) if geo else {})
     return {
         "type": level,

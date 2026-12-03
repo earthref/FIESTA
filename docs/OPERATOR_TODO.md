@@ -5,7 +5,7 @@ registrations, production access, and product judgement calls. A "you'll need to
 set X" said in chat and not written here is lost by the next session.
 Maintained by `/operator-todo`. Never put a secret VALUE here, only its name.
 
-Last updated: 2026-11-29
+Last updated: 2026-12-03
 
 ## A — Decisions
 
@@ -188,6 +188,32 @@ Last updated: 2026-11-29
       References grid sorted by MagIC, rows with a count above 1. Versions whose parent is
       missing from the legacy index (9595, 8065, 8011, 7551 here) were imported unlinked
       by design.
+
+## 2026-12-03 — Outbox indexer: its own service, leases, task-based by-query
+
+The outbox stalled on MagIC 16798 (775k docs, a 46-minute reindex whose commit the
+proxies' 30-minute idle cut killed); the fix (outbox leases, `fiesta outbox-worker`)
+needs these on fiesta-ct once its PR is merged and deployed (`fiesta init` applies
+migration 0012 per node itself):
+
+- [ ] **Install `fiesta-outbox.service` and restart it from the deploy script.** The
+      unit is in [deployment.md](deployment.md#the-outbox-worker) (`Restart=always`,
+      `MemoryMax=4G`, `OOMPolicy=continue`; take `WorkingDirectory`/`EnvironmentFile`
+      from the API's unit). `deploy-fiesta.sh` restarts it after `fiesta init`, as it
+      does `fiesta-worker`. `fiesta worker` no longer starts the outbox, so until this
+      unit runs nothing indexes.
+- [ ] **Lower `fiesta-worker`'s `MemoryMax`** if it was raised to 3G for the outbox
+      child: the job worker no longer indexes.
+- [ ] **Grant the API's OpenSearch user `cluster:monitor/task/get`** (deletes and
+      updates by query now run as server-side tasks the worker polls). Without it
+      the worker logs a warning once, follows deletes by counting the docs left,
+      and cannot confirm an update's result.
+- [ ] **Re-queue the events set aside by hand** so their contributions get a clean
+      reindex, once the new worker runs (per node schema; MagIC shown):
+      `UPDATE magic.outbox SET completed_at = NULL, attempts = 0, next_attempt_at = NULL,
+      locked_until = NULL, claimed_by = NULL, error = NULL WHERE error LIKE 'set aside 2026-12-03%';`
+      (match the text actually used when setting them aside). Events given up after 5
+      attempts are re-queued the same way by id.
 
 ## 2026-11-29 — Old earthref.org Oracle account password expired
 

@@ -266,6 +266,13 @@ class Outbox(Base):
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The lease (fiesta.services.outbox): a worker claims an event until
+    # `locked_until` and renews it while it works; an expired lease (the
+    # worker died) makes the event claimable again. A failed event is not due
+    # before `next_attempt_at`.
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_by: Mapped[str | None] = mapped_column(String(128))
 
 
 class AuditEvent(Base):

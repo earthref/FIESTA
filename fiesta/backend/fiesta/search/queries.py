@@ -35,7 +35,7 @@ CONTRIBUTION_TERMS = {
 # Contribution ID, Contributor and Author filters); never the private key.
 CONTRIBUTION_FACETS = {"id", "contributor", "doi", "orcid", "author"}
 # Search doc fields no search response returns.
-PRIVATE_SOURCE = ["summary.contribution._private_key"]
+PRIVATE_SOURCE = ["summary.contribution._private_key", "summary.contribution._index_gen"]
 # Date fields: a range filter's bounds and histogram are epoch milliseconds.
 DATE_FIELDS = {"summary.contribution.timestamp"}
 

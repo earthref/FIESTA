@@ -187,30 +187,21 @@ def worker(concurrency: int = 4) -> None:
     list, never every queue, so it leaves the "ops" queue to `fiesta
     ops-worker`. Without FIESTA_NODE it re-reads the published nodes and
     restarts itself on a longer list when a node published in the admin UI
-    adds a queue (see fiesta.jobs.worker)."""
-    import subprocess
-    import sys
+    adds a queue (see fiesta.jobs.worker).
 
+    Validation and search indexing are `fiesta outbox-worker`'s, a process
+    (and service) of its own: see docs/deployment.md "The outbox worker"."""
     import fiesta.jobs.tasks  # noqa: F401 — register tasks
     from fiesta.jobs.app import get_job_app
     from fiesta.jobs.worker import run_main_worker
 
-    process = subprocess.Popen([sys.executable, "-m", "fiesta.cli", "outbox-worker"])
-    try:
-        asyncio.run(
-            run_main_worker(
-                get_job_app(),
-                concurrency=concurrency,
-                on_start=lambda queues: typer.echo(f"worker listening on queues: {queues}"),
-            )
+    asyncio.run(
+        run_main_worker(
+            get_job_app(),
+            concurrency=concurrency,
+            on_start=lambda queues: typer.echo(f"worker listening on queues: {queues}"),
         )
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+    )
 
 
 @app.command("drain-outbox")
@@ -266,8 +257,12 @@ def enrich_references(
 
 @app.command("outbox-worker")
 def outbox_worker():
+    """Validate and index every served node's saved revisions, forever, each
+    event in a child process (see docs/deployment.md "The outbox worker"); run
+    it as its own service, beside `fiesta worker`."""
     from fiesta.services.outbox import serve
 
+    _ops_logging()
     asyncio.run(serve())
 
 

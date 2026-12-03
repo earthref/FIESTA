@@ -9,12 +9,15 @@ stack (or the equivalent services in your orchestrator).
 |---|---|---|
 | API (every node under `/v2/{node}/...`) | `configurations/fiesta.yaml` | `uvicorn fiesta.apps.api:create_app --factory` |
 | Worker | `configurations/fiesta.yaml` | `fiesta worker` |
+| Outbox worker (validation and search indexing) | `configurations/fiesta.yaml` | `fiesta outbox-worker` |
 | Ops worker (scheduled operations, one per deployment, MARFIK3) | `configurations/ops/schedules.yaml` | `fiesta ops-worker` |
 
-The worker also runs the outbox (indexing) and fetches reference DOIs' metadata
-from `api.crossref.org` and `api.datacite.org`, so its host needs outbound HTTPS
-to both; `fiesta enrich-references` backfills every contribution's DOI (and
-`--refresh` fetches every known DOI again).
+The outbox worker validates and indexes every saved revision and fetches
+reference DOIs' metadata from `api.crossref.org` and `api.datacite.org`, so its
+host needs outbound HTTPS to both; `fiesta enrich-references` backfills every
+contribution's DOI (and `--refresh` fetches every known DOI again). It is its
+own process and service, never a child of `fiesta worker`: see
+[The outbox worker](#the-outbox-worker).
 
 The worker listens on every node's queue plus `default`, never on `ops`: the
 ops worker runs the scheduled sync jobs (the OSU-MGR OpenSearch update first)
@@ -115,6 +118,77 @@ Everything node-specific lives in the YAML, not in env vars.
 
 Run `fiesta init` once per deploy (idempotent): applies Alembic migrations,
 the procrastinate schema, and ensures the bucket + search index exist.
+
+## The outbox worker
+
+`fiesta outbox-worker` drains every served node's outbox (the events a saved
+revision, a publication or a reference update commits with it): it validates
+the revision, indexes its search docs and prunes the stale ones. How it stays
+up on a large contribution (MagIC 16798: 775k docs, a 46-minute reindex):
+
+- **Leases, short transactions.** An event is claimed in a transaction of its
+  own (`outbox.locked_until`, `claimed_by`, the attempt counted), worked on with
+  no transaction or connection held, and finished in another. A lease is renewed
+  every minute while the work runs and expires `FIESTA_OUTBOX_LEASE_SECONDS`
+  (600) after the last renewal, so a killed worker's event is claimed again.
+- **Retries.** A failed event backs off (`FIESTA_OUTBOX_RETRY_SECONDS`, 60,
+  doubling to `FIESTA_OUTBOX_RETRY_MAX_SECONDS`, 6 h) and is given up after
+  `FIESTA_OUTBOX_MAX_ATTEMPTS` (5): left incomplete with its `error`, its
+  contribution's `indexing_status` `failed`, logged once at ERROR. It no longer
+  blocks anything. To retry a given-up event:
+  `UPDATE <schema>.outbox SET attempts = 0, next_attempt_at = NULL, error = NULL WHERE id = …`.
+- **Child processes.** Each event runs in a child process; a large one (its
+  revision file over `FIESTA_OUTBOX_LARGE_BYTES`, 32 MB) in a fresh child of its
+  own, so its memory goes back when it finishes and an OOM kill loses that one
+  attempt, not the worker. Small events reuse a child for a few events.
+- **Lanes.** Every node has its own loop over `FIESTA_OUTBOX_CONCURRENCY` (2)
+  shared small-event children, and large events go through one lane of their
+  own, one at a time across all nodes. A huge MagIC reindex no longer holds up
+  GEOMAGIA's queue, or MagIC's small events.
+
+Run it as its own systemd unit beside `fiesta-worker` (paths as the API's unit
+has them):
+
+```ini
+# /etc/systemd/system/fiesta-outbox.service
+[Unit]
+Description=FIESTA outbox worker (validation, search indexing)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/srv/fiesta/current/fiesta/backend
+# The API unit's EnvironmentFile (this path is illustrative).
+EnvironmentFile=/srv/fiesta/fiesta.env
+Environment=FIESTA_CONFIG_FILE=../../configurations/fiesta.yaml
+ExecStart=/srv/fiesta/current/fiesta/backend/.venv/bin/fiesta outbox-worker
+Restart=always
+RestartSec=5
+MemoryMax=4G
+# An OOM kill takes the child that ran out, never the unit: the worker records
+# the failed attempt and carries on.
+OOMPolicy=continue
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`deploy-fiesta.sh` restarts it after `fiesta init`, as it does `fiesta-worker`;
+restarting mid-event is safe (the lease expires and the event is claimed
+again). `fiesta worker` no longer starts the outbox: before this the outbox ran
+as an unsupervised child of `fiesta worker`, so an OOM kill of a reindex took
+the job worker down with it and nothing restarted the outbox.
+
+Deletes and updates over a contribution's docs (the stale-doc prune, a
+deletion, workflow flags, a reference) run as OpenSearch server-side tasks
+(`wait_for_completion=false`) that the worker polls for up to 45 minutes, so
+no request times out while the work goes on. The OpenSearch user needs
+`cluster:monitor/task/get` for that; without it the worker logs a warning
+once and follows a delete by counting the docs it has left, and cannot confirm
+an update's result. Each indexing run stamps its docs with a generation
+(`summary.contribution._index_gen`, a keyword `fiesta init` / the worker map on
+an existing index) and then deletes the contribution's docs of any other
+generation, or none, so it never holds the set of a contribution's doc ids.
 
 ## Disaster recovery / migration
 

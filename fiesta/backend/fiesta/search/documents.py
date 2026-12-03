@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import uuid
 from collections.abc import Iterable
 
 from opensearchpy import AsyncOpenSearch, TransportError
@@ -11,45 +12,6 @@ from opensearchpy.helpers import async_bulk
 from fiesta.domain.summarize import doc_id
 
 logger = logging.getLogger(__name__)
-
-# A contribution's doc ids come from one search up to this many docs (the
-# index's max_result_window); past it they are scrolled.
-IDS_PAGE = 10_000
-
-
-async def contribution_doc_ids(
-    client: AsyncOpenSearch, index: str, contribution_id: int
-) -> set[str]:
-    """A contribution's doc ids in an index: one search, or a scroll past
-    IDS_PAGE docs whose context is cleared best effort (the production
-    `fiesta` role may not clear a scroll, indices:data/read/scroll/clear, and
-    the context expires in 1m anyway)."""
-    body = {
-        "query": {"term": {"summary.contribution.id": contribution_id}},
-        "_source": False,
-        "size": IDS_PAGE,
-        "track_total_hits": True,
-    }
-    hits = (await client.search(index=index, body=body))["hits"]
-    total = hits["total"]["value"] if isinstance(hits["total"], dict) else hits["total"]
-    if total <= len(hits["hits"]):
-        return {hit["_id"] for hit in hits["hits"]}
-    ids: set[str] = set()
-    response = await client.search(index=index, body={**body, "sort": ["_doc"]}, scroll="1m")
-    scroll_id = response.get("_scroll_id")
-    try:
-        while response["hits"]["hits"]:
-            ids.update(hit["_id"] for hit in response["hits"]["hits"])
-            response = await client.scroll(scroll_id=scroll_id, scroll="1m")
-            scroll_id = response.get("_scroll_id", scroll_id)
-    finally:
-        if scroll_id:
-            try:
-                await client.clear_scroll(scroll_id=scroll_id, ignore=(404,))
-            except TransportError as exc:
-                logger.warning("could not clear the doc id scroll: %s", exc)
-    return ids
-
 
 # Seconds a bulk request may take: a chunk of a large contribution's docs (500,
 # each with its rows) outlasts the client's 10 s default on a remote cluster,
@@ -106,6 +68,23 @@ async def _bulk_chunk(client: AsyncOpenSearch, actions: list[dict], **options) -
             await asyncio.sleep(wait)
 
 
+# The keyword field each indexing run of a contribution stamps on its docs; the
+# run then deletes the contribution's docs without its value (stale records, and
+# docs written before the field existed). Mapped in fiesta.search.index.
+GENERATION_FIELD = "summary.contribution._index_gen"
+# Seconds a by-query task (a delete or update over a contribution's docs) may
+# run on the server: MagIC 16798's 775k docs take minutes, far past a request's
+# 10 s default, and a timed-out request used to leave the task running anyway.
+BY_QUERY_DEADLINE = 45 * 60
+# Seconds between looks at a running task: from the first, doubling to the last.
+TASK_POLL = (0.5, 10.0)
+_task_access = True
+
+
+def contribution_query(contribution_id: int) -> dict:
+    return {"term": {"summary.contribution.id": contribution_id}}
+
+
 async def index_contribution_docs(
     client: AsyncOpenSearch,
     index: str,
@@ -113,48 +92,108 @@ async def index_contribution_docs(
     docs: Iterable[dict],
     prune: bool = True,
 ) -> None:
-    """Write a contribution's docs, then delete only its stale ones, by id.
-    DOCS may be a generator: each is built only as its bulk chunk is sent.
+    """Write a contribution's docs, then delete its stale ones. DOCS may be a
+    generator: each is built only as its bulk chunk is sent.
 
-    Doc ids are deterministic, so a write replaces a doc in place. Stale docs (a
-    record the new revision no longer has) go after the write, never by a
-    delete-by-query before it: on a loaded cluster a delete-by-query can time
-    out here yet still run on the server after a retry has re-indexed, leaving
-    the contribution `indexed` in Postgres but missing from search. Without
-    `prune` (an index being rebuilt, which has no older docs) nothing is
-    looked up or deleted."""
+    Doc ids are deterministic, so a write replaces a doc in place. Every doc
+    this run writes carries a new generation (GENERATION_FIELD); once all are
+    written, a delete-by-query removes the contribution's docs of any other
+    generation, or none (written before generations). Stale docs go after the
+    write, never before it, so a failure leaves the contribution searchable,
+    and no set of ids is held (775k of them for MagIC 16798). Without `prune`
+    (an index being rebuilt, which has no older docs) nothing is deleted."""
     counters: dict[str, int] = {}
-    current: set[str] = set()
+    generation = uuid.uuid4().hex
 
     def actions():
         for doc in docs:
             ordinal = counters.get(doc["type"], 0)
             counters[doc["type"]] = ordinal + 1
-            current.add(_id := doc_id(contribution_id, doc["type"], ordinal))
-            yield {"_op_type": "index", "_index": index, "_id": _id, "_source": doc}
+            if (block := doc.get("summary", {}).get("contribution")) is not None:
+                block["_index_gen"] = generation
+            yield {
+                "_op_type": "index",
+                "_index": index,
+                "_id": doc_id(contribution_id, doc["type"], ordinal),
+                "_source": doc,
+            }
 
     await bulk(client, actions())
     if not prune:
         return
-    stale = sorted(await contribution_doc_ids(client, index, contribution_id) - current)
-    if stale:
-        await bulk(
-            client,
-            [{"_op_type": "delete", "_index": index, "_id": i} for i in stale],
-            ignore_status=(404,),
-        )
+    # The written docs are searchable before the prune looks.
     await client.indices.refresh(index=index)
+    await by_query(
+        client,
+        "delete_by_query",
+        index,
+        {
+            "query": {
+                "bool": {
+                    "filter": [contribution_query(contribution_id)],
+                    "must_not": [{"term": {GENERATION_FIELD: generation}}],
+                }
+            }
+        },
+    )
+
+
+async def by_query(client: AsyncOpenSearch, operation: str, index: str, body: dict) -> dict:
+    """Run a delete_by_query / update_by_query as a server-side task and wait
+    for it (up to BY_QUERY_DEADLINE), so no request outlives a timeout while
+    the work goes on. Its failures are raised. Without `cluster:monitor/task/get`
+    on the cluster (the production role may lack it), a delete is followed by
+    counting the docs it has left, and an update's result is not confirmed."""
+    global _task_access
+    started = await getattr(client, operation)(
+        index=index,
+        body=body,
+        conflicts="proceed",
+        refresh=True,
+        wait_for_completion=False,
+    )
+    task = started["task"]
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + BY_QUERY_DEADLINE
+    wait = TASK_POLL[0]
+    while True:
+        if _task_access:
+            try:
+                status = await client.tasks.get(task_id=task)
+            except TransportError as error:
+                if error.status_code != 403:
+                    raise
+                _task_access = False
+                logger.warning(
+                    "OpenSearch refused cluster:monitor/task/get; by-query tasks are "
+                    "followed by counting their docs (grant it to confirm their results)"
+                )
+            else:
+                if status.get("completed"):
+                    if status.get("error"):
+                        raise RuntimeError(f"{operation} task {task} failed: {status['error']}")
+                    result = status.get("response") or {}
+                    if result.get("failures"):
+                        raise RuntimeError(
+                            f"{operation} task {task} failed: {result['failures'][:1]}"
+                        )
+                    return result
+        if not _task_access:
+            if operation != "delete_by_query":
+                return {}
+            left = (await client.count(index=index, body={"query": body["query"]}))["count"]
+            if not left:
+                return {}
+        if loop.time() > deadline:
+            raise TimeoutError(f"{operation} task {task} still running after {BY_QUERY_DEADLINE} s")
+        await asyncio.sleep(wait)
+        wait = min(wait * 2, TASK_POLL[1])
 
 
 async def delete_contribution_docs(
     client: AsyncOpenSearch, index: str, contribution_id: int
 ) -> None:
-    await client.delete_by_query(
-        index=index,
-        body={"query": {"term": {"summary.contribution.id": contribution_id}}},
-        conflicts="proceed",
-        refresh=True,
-    )
+    await by_query(client, "delete_by_query", index, {"query": contribution_query(contribution_id)})
 
 
 async def update_contribution_flags(
@@ -165,14 +204,14 @@ async def update_contribution_flags(
     script_lines = [
         f"ctx._source.summary.contribution['{key}'] = params['{key}'];" for key in flags
     ]
-    await client.update_by_query(
-        index=index,
-        body={
-            "query": {"term": {"summary.contribution.id": contribution_id}},
+    await by_query(
+        client,
+        "update_by_query",
+        index,
+        {
+            "query": contribution_query(contribution_id),
             "script": {"source": " ".join(script_lines), "params": flags, "lang": "painless"},
         },
-        conflicts="proceed",
-        refresh=True,
     )
 
 
@@ -181,18 +220,16 @@ async def set_contribution_reference(
 ) -> None:
     """Set `summary.contribution._reference` (publication metadata) on every
     doc of a contribution without re-summarizing."""
-    response = await client.update_by_query(
-        index=index,
-        body={
-            "query": {"term": {"summary.contribution.id": contribution_id}},
+    await by_query(
+        client,
+        "update_by_query",
+        index,
+        {
+            "query": contribution_query(contribution_id),
             "script": {
                 "source": "ctx._source.summary.contribution._reference = params.reference;",
                 "params": {"reference": reference},
                 "lang": "painless",
             },
         },
-        conflicts="proceed",
-        refresh=True,
     )
-    if response.get("failures"):
-        raise RuntimeError(f"update_by_query failed: {response['failures'][:1]}")

@@ -124,9 +124,11 @@ manifest. Retain these objects pending reconciliation; do not apply bucket-wide
 expiry rules. S3 Versioning is additional recovery protection to configure before
 live import; logical undo uses revision manifests, not S3 object version order.
 
-Postgres commits the head and outbox event in one transaction. `fiesta worker`
-runs the existing mail/job worker and a separate outbox polling process. It retries
-failed events, skips superseded revisions, and serializes work per contribution.
+Postgres commits the head and outbox event in one transaction. `fiesta
+outbox-worker` (its own service, beside the mail/job `fiesta worker`) leases each
+event in a short transaction, works on it in a child process with no transaction
+held, backs off and eventually gives up on failures, skips superseded revisions,
+and serializes work per contribution (docs/deployment.md "The outbox worker").
 Validation is retained if indexing fails; `indexing_status` and `outbox.error` expose
 that failure. `fiesta drain-outbox` retries a bounded batch (100 events) for
 operations and tests; repeat it until a pass completes nothing, and keep parallel
