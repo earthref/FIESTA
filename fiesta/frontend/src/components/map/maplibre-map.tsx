@@ -1327,7 +1327,14 @@ const MapLibreMap: FC<{
     const regionAt = (point: maplibregl.PointLike) => {
       const set = regionsShownRef.current;
       if (!set || !sent[set]) return null;
-      const [feature] = map.queryRenderedFeatures(point, { layers: [`${regionSource(set)}-fill`] });
+      // The smallest outline under the pointer (a craton over the larger
+      // block it lies in), so every one can be reached.
+      let feature: maplibregl.MapGeoJSONFeature | undefined;
+      for (const each of map.queryRenderedFeatures(point, {
+        layers: [`${regionSource(set)}-fill`],
+      }))
+        if (!feature || Number(each.properties.area) < Number(feature.properties.area))
+          feature = each;
       if (!feature) return null;
       const code = String(feature.properties.code);
       return { set, code, name: String(feature.properties.name), selected: selected.has(code) };
