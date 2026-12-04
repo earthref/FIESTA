@@ -251,7 +251,10 @@ def enrich_references(
             totals = {"ok": 0, "not_found": 0, "error": 0, "updated": 0}
             while True:
                 counts = await references.drain(batch)
-                if not any(counts[k] for k in ("ok", "not_found", "error")):
+                if counts["wait"]:
+                    typer.echo(f"rate limited: waiting {counts['wait']:.0f}s")
+                    await asyncio.sleep(counts["wait"])
+                elif not any(counts[k] for k in ("ok", "not_found", "error")):
                     break
                 totals = {k: totals[k] + counts[k] for k in totals}
                 typer.echo(
