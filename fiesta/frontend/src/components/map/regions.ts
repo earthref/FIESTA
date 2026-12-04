@@ -57,7 +57,8 @@ export const readPlates = (geojson: GeoJSON.FeatureCollection): Plates => {
     if (geometry.type !== "MultiPolygon" && geometry.type !== "Polygon") continue;
     const plate: Plate = {
       code: String(properties?.code),
-      name: String(properties?.name),
+      // A province's label, where the vocabulary misspells its term.
+      name: String(properties?.label ?? properties?.name),
       lines: [],
       geometry,
     };

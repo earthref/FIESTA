@@ -2690,7 +2690,11 @@ def test_provinces_data_and_filter():
     from fiesta.plates import in_plates, parse_plates, plates_shape, provinces_geojson
 
     features = provinces_geojson()["features"]
-    assert len(features) >= 50
+    assert len(features) >= 64
+    # A label only where the vocabulary misspells its term.
+    props = [f["properties"] for f in features]
+    labels = {p["name"]: p["label"] for p in props if "label" in p}
+    assert labels["Congo Craton Craton"] == "Congo Craton"
     for node in ("magic", "karar"):
         vocabulary = json.loads((CONFIG_DIR / node / "controlled_vocabularies.json").read_text())
         terms = {item["item"] for item in vocabulary["plate_block"]["items"]}
@@ -2714,6 +2718,13 @@ def test_provinces_data_and_filter():
         (-30.75, 121.47, {"yilgarn-craton"}),  # Kalgoorlie
         (-21.2, 118.8, {"pilbara-craton"}),
         (62.5, -114.4, {"slave-craton"}),  # Yellowknife
+        (-3.1, -60.0, {"amazonian-craton"}),  # Manaus
+        (50.45, 30.5, {"baltic-plate", "east-european-craton", "sarmatian-craton"}),  # Kyiv
+        (35.7, 51.4, {"iranian-plate"}),  # Tehran (a Hasterok subplate)
+        (-43.5, 172.6, {"zealandia-plate"}),  # Christchurch
+        (21.25, 81.6, {"bhandara-craton", "indian-craton"}),  # Raipur
+        (-78.46, 106.8, {"east-antarctic-craton"}),  # Vostok station
+        (-77.85, 166.67, set()),  # McMurdo: the Ross Sea side, not East Antarctica
         (35.7, 139.7, set()),  # Tokyo: on no listed province
     ):
         on = {c for c in codes if in_plates(lat, lon, (c,))}
