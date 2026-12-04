@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { api } from "./api";
 import { useNodeConfig } from "./config";
 import type { DataModel, DataModelColumn, DataModelTable } from "./types";
@@ -35,8 +36,14 @@ export function dataModelQuery(version: string) {
   };
 }
 
-/** A table of the node's latest data model, once loaded (undefined for one it lacks). */
-export function useDataModelTable(table: string | undefined): DataModelTable | undefined {
+/** A table of the node's latest data model, once loaded (undefined for one it
+ * lacks). `lead` columns the table lacks (those its records inherit, node YAML
+ * `search.inherit`) are added ahead of its own, as the first table having
+ * each defines it. */
+export function useDataModelTable(
+  table: string | undefined,
+  lead?: string[],
+): DataModelTable | undefined {
   const { data: config } = useNodeConfig();
   const version = config?.data_model_latest;
   const { data } = useQuery({
@@ -44,5 +51,15 @@ export function useDataModelTable(table: string | undefined): DataModelTable | u
     enabled: !!version && !!table,
     select: unwrapModel,
   });
-  return table ? data?.tables[table] : undefined;
+  return useMemo(() => {
+    const own = table ? data?.tables[table] : undefined;
+    if (!own || !data || !lead?.length) return own;
+    const added: Record<string, DataModelColumn> = {};
+    lead.forEach((column, i) => {
+      if (own.columns[column]) return;
+      const from = Object.values(data.tables).find((t) => t.columns[column]);
+      if (from) added[column] = { ...from.columns[column], position: i - lead.length };
+    });
+    return Object.keys(added).length ? { ...own, columns: { ...added, ...own.columns } } : own;
+  }, [data, table, lead]);
 }

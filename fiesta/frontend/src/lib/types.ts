@@ -195,6 +195,8 @@ export interface NodeConfig {
   plugins: Record<string, Record<string, unknown>>;
   /** A record's geography columns (node YAML `search.geography`): the Geography tile's lines. */
   geography?: { geologic: string[]; geographic: string[] };
+  /** More columns a record inherits from those above it (node YAML `search.inherit`). */
+  inherit?: string[];
   /** The search box's example query (node YAML `search.placeholder`). */
   search_placeholder?: string;
   /** The level the quick-launch Map button opens (node YAML `search.map_level`,

@@ -961,8 +961,8 @@ export function SearchPage(props: SearchPageProps) {
   );
   const total = results.data?.total ?? 0;
   const rowItems = useMemo(
-    () => paged.items.map((hit, h) => hit && rowsOfHit(hit, h, rowsSort)),
-    [paged.items, rowsSort],
+    () => paged.items.map((hit, h) => hit && rowsOfHit(hit, h, rowsSort, config?.inherit)),
+    [paged.items, rowsSort, config?.inherit],
   );
   const gridRowColumns = useMemo(() => columnsOf(rowItems), [rowItems]);
   const rowsPerRecord = total > 0 && results.data?.rows_total ? results.data.rows_total / total : 1;
@@ -2133,6 +2133,7 @@ export function SearchPage(props: SearchPageProps) {
                           items={rowItems}
                           columns={gridRowColumns}
                           table={level.table}
+                          lead={config?.inherit}
                           selected={openedRow}
                           onRowClick={openDataRow}
                           // Each row's number (<contribution>.<row_id>) copies its
