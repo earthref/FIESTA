@@ -4,7 +4,14 @@
  */
 import type { ReactNode } from "react";
 import { useTheme } from "@/lib/theme";
-import { ageOf, ageText, type Experiment, type IsochronPoint, type Specimen } from "./argon-data";
+import {
+  ageOf,
+  ageText,
+  type Experiment,
+  type IsochronPoint,
+  type Specimen,
+  type Step,
+} from "./argon-data";
 
 // The validated categorical order (dataviz reference palette), per theme.
 const SERIES = {
@@ -214,22 +221,21 @@ export function Svg({
 
 export const clipKey = (text: string) => text.replace(/[^A-Za-z0-9_-]/g, "_");
 
-/** The y range of a spectrum: the step ages and the reference band, with
- * error bars allowed a quarter of that span beyond it (and clipped). */
-export function ageDomain(
-  ages: number[],
-  sigmas: (number | null)[],
-  band?: [number, number],
-): [number, number] {
-  let lo = Math.min(...ages, ...(band ? [band[0]] : []));
-  let hi = Math.max(...ages, ...(band ? [band[1]] : []));
-  const span = hi - lo || Math.abs(hi) * 0.1 || 1;
-  const reach = span * 0.25;
-  ages.forEach((age, i) => {
-    const sigma = sigmas[i] ?? 0;
-    lo = Math.min(lo, Math.max(age - sigma, lo - reach));
-    hi = Math.max(hi, Math.min(age + sigma, hi + reach));
-  });
+/** The y range of a spectrum: the whole age ± σ of every step that carries
+ * the plot (one with at least 1% of the ³⁹Ar) and the reference band. A
+ * sliver of gas reaches at most that span again beyond it on either side (and
+ * is clipped there), so one stray step (an age of -146 ± 233 Ma on no gas, a
+ * plateau step or not) cannot flatten the rest. */
+export function ageDomain(steps: Step[], band?: [number, number]): [number, number] {
+  const low = (s: Step) => s.age - (s.age_sigma ?? 0);
+  const high = (s: Step) => s.age + (s.age_sigma ?? 0);
+  const carrying = steps.filter((s) => s.ar39_end - s.ar39_start >= 1);
+  const core = carrying.length ? carrying : steps;
+  const coreLo = Math.min(...core.map(low), ...(band ? [band[0]] : []));
+  const coreHi = Math.max(...core.map(high), ...(band ? [band[1]] : []));
+  const reach = coreHi - coreLo || Math.abs(coreHi) * 0.1 || 1;
+  const lo = Math.max(Math.min(coreLo, ...steps.map(low)), coreLo - reach);
+  const hi = Math.min(Math.max(coreHi, ...steps.map(high)), coreHi + reach);
   const pad = (hi - lo || 1) * 0.05;
   return [lo - pad, hi + pad];
 }
@@ -265,11 +271,7 @@ export function AgeSpectrum({
     plateau?.age != null
       ? [plateau.age - (plateau.age_sigma ?? 0), plateau.age + (plateau.age_sigma ?? 0)]
       : undefined;
-  const yDomain = ageDomain(
-    steps.map((s) => s.age),
-    steps.map((s) => s.age_sigma),
-    band,
-  );
+  const yDomain = ageDomain(steps, band);
   const f = frame(width, height, [0, 100], yDomain, detailed);
   // The plateau spans its listed steps, or the whole release when none resolve.
   const spanned = steps.filter((_, i) => inPlateau[i]);
@@ -497,10 +499,8 @@ export function SpecimenSpectra({
     specimen.age != null
       ? [specimen.age - (specimen.age_sigma ?? 0), specimen.age + (specimen.age_sigma ?? 0)]
       : undefined;
-  const all = drawn.flatMap((e) => e.steps);
   const yDomain = ageDomain(
-    all.map((s) => s.age),
-    all.map((s) => s.age_sigma),
+    drawn.flatMap((e) => e.steps),
     band,
   );
   const f = frame(width, height, [0, 100], yDomain, detailed);
