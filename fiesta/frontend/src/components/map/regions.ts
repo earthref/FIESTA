@@ -214,11 +214,33 @@ export type RegionFeatures = {
 };
 const features = new WeakMap<Plates, RegionFeatures>();
 
+// An outline's area, roughly (square degrees, each ring's longitudes scaled by
+// the cosine of its mean latitude): enough to order outlines by size.
+export const roughArea = (geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon): number => {
+  const polygons = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+  let total = 0;
+  for (const rings of polygons)
+    rings.forEach((ring, i) => {
+      const k = Math.cos(
+        (ring.reduce((sum, [, lat]) => sum + lat, 0) / ring.length) * (Math.PI / 180),
+      );
+      let twice = 0;
+      for (let j = 1; j < ring.length; j++)
+        twice += (ring[j - 1][0] * ring[j][1] - ring[j][0] * ring[j - 1][1]) * k;
+      total += (i === 0 ? 1 : -1) * Math.abs(twice / 2);
+    });
+  return total;
+};
+
+// Largest first, so a smaller outline inside or over a larger one is drawn on
+// top of it; `area` lets the map pick the smallest outline under the pointer.
 const makeFeatures = (list: Plates): RegionFeatures => {
   const shapes: GeoJSON.Feature[] = [];
   const names: GeoJSON.Feature[] = [];
-  for (const plate of list.plates) {
-    const properties = { code: plate.code, name: plate.name };
+  const sized = list.plates.map((plate) => ({ plate, area: roughArea(plate.geometry) }));
+  sized.sort((a, b) => b.area - a.area);
+  for (const { plate, area } of sized) {
+    const properties = { code: plate.code, name: plate.name, area };
     shapes.push({ type: "Feature", properties, geometry: plate.geometry });
     shapes.push({
       type: "Feature",

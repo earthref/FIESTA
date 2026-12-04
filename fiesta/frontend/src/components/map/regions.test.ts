@@ -41,3 +41,14 @@ test("a list's features are worked out once, every outline named", () => {
     assert.ok(features.shapes.features.every((f) => typeof f.properties?.code === "string"));
   }
 });
+
+test("smaller outlines come after (are drawn over) the larger ones they overlap", () => {
+  const { shapes } = regionFeatures(read("provinces"));
+  const fills = shapes.features.filter((f) => f.geometry.type !== "MultiLineString");
+  const areas = fills.map((f) => Number(f.properties?.area));
+  assert.ok(areas.every((area, i) => area > 0 && (i === 0 || area <= areas[i - 1])));
+  const at = (code: string) => fills.findIndex((f) => f.properties?.code === code);
+  // Kaapvaal lies in the Kalahari Craton, Sarmatia in the East European Craton.
+  assert.ok(at("kaapvaal-craton") > at("kalahari-craton"));
+  assert.ok(at("sarmatian-craton") > at("east-european-craton"));
+});
