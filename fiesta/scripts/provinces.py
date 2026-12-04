@@ -8,15 +8,21 @@
 
 The source is `plates&provinces/global_gprv.gmt` (OGR GMT, already split at
 the antimeridian) from the CC-BY-4.0 Zenodo record 10.5281/zenodo.6586972
-(global_tectonics.zip). Each term becomes one feature, `{code, name, sources}`:
-the union of its provinces and province groups, simplified to about 1 km,
+(global_tectonics.zip), and for the terms that name a subplate (Iranian,
+Capricorn) the same folder's `plates.gmt`. Each term becomes one feature,
+`{code, name, label?, sources}`: the union of its provinces, province groups
+and subplates, simplified to about 1 km,
 counter-clockwise, coordinates rounded to 4 decimals the way plates.py rounds
 them (OpenSearch refuses the repeats and spikes rounding leaves). `code` is
 the term as a slug ("kaapvaal-craton"): lower case, so it never collides with
 PB2002's two-letter plate codes.
 
     uv run fiesta/scripts/provinces.py <global_gprv.gmt> \\
-        fiesta/scripts/province_terms.json fiesta/backend/fiesta/data/provinces.json
+        fiesta/scripts/province_terms.json fiesta/backend/fiesta/data/provinces.json \\
+        <plates.gmt>
+
+`label` is what the map and lists show for a term the vocabulary misspells
+("Congo Craton Craton"); `name` stays the term.
 """
 
 import csv
@@ -95,13 +101,16 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def main(source: str, terms_path: str, target: str) -> None:
+def main(source: str, terms_path: str, target: str, plates: str | None = None) -> None:
     by_name: dict[str, list[Polygon]] = defaultdict(list)
     by_group: dict[str, list[Polygon]] = defaultdict(list)
+    by_subplate: dict[str, list[Polygon]] = defaultdict(list)
     for attributes, polygons in read_gmt(source):
         by_name[attributes["prov_name"]].extend(polygons)
         if attributes.get("prov_group"):
             by_group[attributes["prov_group"]].extend(polygons)
+    for attributes, polygons in read_gmt(plates) if plates else []:
+        by_subplate[attributes["subplate"]].extend(polygons)
     with open(terms_path) as file:
         terms = json.load(file)["terms"]
     features = []
@@ -115,6 +124,10 @@ def main(source: str, terms_path: str, target: str) -> None:
             if group not in by_group:
                 raise SystemExit(f"{term['name']}: no province group {group!r}")
             parts.extend(by_group[group])
+        for subplate in term.get("subplates", []):
+            if subplate not in by_subplate:
+                raise SystemExit(f"{term['name']}: no subplate {subplate!r} (pass plates.gmt)")
+            parts.extend(by_subplate[subplate])
         shape = make_valid(unary_union([make_valid(p) for p in parts]))
         shape = shape.simplify(SIMPLIFY, preserve_topology=True)
         # Without the slivers left where neighbouring provinces' edges miss.
@@ -134,7 +147,12 @@ def main(source: str, terms_path: str, target: str) -> None:
                 "properties": {
                     "code": slug(term["name"]),
                     "name": term["name"],
-                    "sources": sorted(term.get("provinces", []) + term.get("groups", [])),
+                    **({"label": term["label"]} if "label" in term else {}),
+                    "sources": sorted(
+                        name
+                        for key in ("provinces", "groups", "subplates")
+                        for name in term.get(key, [])
+                    ),
                 },
                 "geometry": kept(geometry),
             }
@@ -146,4 +164,4 @@ def main(source: str, terms_path: str, target: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
