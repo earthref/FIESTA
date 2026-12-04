@@ -189,6 +189,15 @@ Last updated: 2026-11-29
       missing from the legacy index (9595, 8065, 8011, 7551 here) were imported unlinked
       by design.
 
+## 2026-12-04 — CDR cruise on sections and measurements
+
+- [ ] **Rebuild the CDR search index on dev** once the "CDR cruise on sections and
+      measurements" PR has deployed (`make fiesta ENV_FILE=.env.prod NODE=cdr
+      ARGS="rebuild --yes"`). Sections and measurements now inherit their core's
+      cruise into `summary._all.cruise` (`search.inherit` in `configurations/cdr.yaml`).
+      Until the rebuild, the Cruise tile and the Data grid's Cruise column are empty
+      on sections and measurements indexed before the deploy.
+
 ## 2026-11-29 — Old earthref.org Oracle account password expired
 
 Every Perl page on `https://earthref.org/` (the home page, `/ERDA/…`, `/GERMRD/…`)

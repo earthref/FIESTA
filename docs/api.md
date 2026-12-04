@@ -256,6 +256,7 @@ after its YAML is merged and deployed, because the frontend is built per node.
   "web_published": true,
   "doi_prefix": "10.7288",
   "geography": {"geologic": ["plate_blocks", "terranes"], "geographic": ["country", "location"]},
+  "inherit": [],
   "search_placeholder": "e.g. metamorphic \"field intensity\" -precambrian",
   "map_level": "Sites",
   "quick_launch": null,
@@ -538,7 +539,10 @@ format?, show?, lines?, sortable, filterable, facets, geospatial}`. `cell` names
 title or the record's name, then date and contributor, one column filtered on
 all of them; the default first column —, `citation`, `name`,
 `contributed`, `download`, `links`, `counts`, `map`, `plot`, `geo` (the node
-YAML's `search.geography` columns), `citations`, a tile an active plugin adds
+YAML's `search.geography` columns; a record's `summary._all` holds those and
+the YAML's `search.inherit` columns of the records above it that it names, so
+a `show: values` line can show one, and the Data grid leads a level's rows
+with the `inherit` columns its table lacks), `citations`, a tile an active plugin adds
 (`sample-tiles`: `geology`, `age`, `intensity`, `method_codes`), `field` /
 `title` for a `column` of the level's summary block, or `fields` for up to 5
 data columns under one header, a "Label: value" line each); `key` is the column

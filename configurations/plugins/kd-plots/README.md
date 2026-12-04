@@ -19,7 +19,9 @@ any pattern column or the contribution. The three groups with the most
 patterns take the categorical slots (blue, orange, aqua, as on every FIESTA
 scatter plot) and the rest are a neutral "Other". The legend toggles each
 group. Hovering a point highlights its pattern and names the row. Clicking
-one in the search sub-tab opens its contribution.
+one in the search sub-tab opens its contribution. The Lines checkbox (spider
+and Onuma diagrams) hides the lines joining a pattern's points, leaving the
+points.
 
 **Plotted value.** A row's Kd. A row with only a range (most legacy KdD rows)
 plots at the range's geometric mean (its middle on the log axis), or at its

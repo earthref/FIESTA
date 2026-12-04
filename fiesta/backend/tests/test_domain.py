@@ -339,6 +339,33 @@ def test_summarize_inherits_geography(magic_node):
     assert "country" not in alls[("specimens", "X1")]
 
 
+def test_summarize_inherits_configured_columns():
+    # CDR's `search.inherit: [cruise]`: a section takes its core's cruise and a
+    # measurement its section's, though neither table has the column.
+    node = load_deployment(CONFIG_DIR / "cdr.yaml").node_for("cdr")
+    text = "\n>>>>>>>>>>\n".join(
+        [
+            _tab_block(
+                "contribution",
+                ["id", "data_model_version"],
+                [{"id": 1, "data_model_version": "1.0"}],
+            ),
+            _tab_block("cores", ["core", "cruise"], [{"core": "C1", "cruise": "AMAT02"}]),
+            _tab_block("sections", ["section", "core"], [{"section": "C1-1", "core": "C1"}]),
+            _tab_block(
+                "measurements",
+                ["section", "depth"],
+                [{"section": "C1-1", "depth": "1"}, {"section": "elsewhere", "depth": "2"}],
+            ),
+        ]
+    )
+    docs = summarize(node, parse_text(text), {"id": 1})
+    cruises = [(d["type"], d["summary"]["_all"].get("cruise")) for d in docs[1:]]
+    assert ("sections", ["AMAT02"]) in cruises
+    assert sorted(c or [] for t, c in cruises if t == "measurements") == [[], ["AMAT02"]]
+    assert "cruise" in node.text_columns("measurements")
+
+
 def test_summarize_writes_number_columns(magic_node):
     """summary._num: a record's data-model number columns as numbers (text and
     blanks skipped, ids left out), ages in years BP by their age_unit (years

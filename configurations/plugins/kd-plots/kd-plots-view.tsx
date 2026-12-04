@@ -132,11 +132,12 @@ function Plots({
   const order = orderPick ?? autoOrder;
   const [cn, setCn] = useSearchSetting<Coordination>("kd-plots.cn", "VIII", isString);
   const [errors, setErrors] = useSearchSetting("kd-plots.errors", true, isBoolean);
+  const [lines, setLines] = useSearchSetting("kd-plots.lines", true, isBoolean);
 
   const { groups, of } = useMemo(() => groupPatterns(data.patterns, colorBy), [data, colorBy]);
   const ctx = useMemo<ChartContext>(
-    () => ({ data, groups, of, hidden, errors, colors, labels: options.labels }),
-    [data, groups, of, hidden, errors, colors, options.labels],
+    () => ({ data, groups, of, hidden, errors, lines, colors, labels: options.labels }),
+    [data, groups, of, hidden, errors, lines, colors, options.labels],
   );
 
   const open = useCallback(
@@ -205,6 +206,16 @@ function Plots({
               />
             )}
             <Select label="Color by" value={colorBy} onChange={setColorBy} choices={colorChoices} />
+            {view !== "distribution" && (
+              <label className="flex items-center gap-1 text-[13px] text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={lines}
+                  onChange={(e) => setLines(e.target.checked)}
+                />
+                Lines
+              </label>
+            )}
             {view !== "distribution" && (
               <label className="flex items-center gap-1 text-[13px] text-gray-600">
                 <input
@@ -389,6 +400,8 @@ interface ChartContext {
   of: number[];
   hidden: Set<number>;
   errors: boolean;
+  /** Whether a pattern's points are joined. */
+  lines: boolean;
   colors: PlotColors;
   labels: Record<string, string>;
 }
@@ -596,9 +609,10 @@ function SpiderDiagram({
         ),
         symbolSize: 6,
         showAllSymbol: true,
-        lineStyle: { color: group.color, width: 1.5, opacity: 0.75 },
+        // Without lines a pattern is its points; hovering one still dims the rest.
+        lineStyle: { color: group.color, width: ctx.lines ? 1.5 : 0, opacity: 0.75 },
         itemStyle: { color: group.color, borderColor: c.surface, borderWidth: 1 },
-        emphasis: { focus: "series", lineStyle: { width: 2.5, opacity: 1 } },
+        emphasis: { focus: "series", lineStyle: { width: ctx.lines ? 2.5 : 0, opacity: 1 } },
         z: 2,
       });
     }
@@ -679,7 +693,7 @@ function OnumaDiagram({
     const labelled = rows.length <= 150;
     const series: Record<string, unknown>[] = [unityLine(c)];
     // A curve per pattern and valence, through its elements by radius.
-    for (const p of patterns) {
+    for (const p of ctx.lines ? patterns : []) {
       const g = ctx.groups[ctx.of[p.index]];
       const byValence = new Map<number, KdRow[]>();
       for (const r of p.rows) {

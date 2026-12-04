@@ -656,6 +656,12 @@ class SearchConfig(BaseModel):
     # Number columns put in one unit in summary._num (ages in years BP).
     unit_conversions: list[UnitConversion] = []
     geography: GeographyConfig = GeographyConfig()
+    # More columns a record below inherits from the records above it that it
+    # names, as it does their geography, without listing them in the Geography
+    # tile (CDR: a section and a measurement carry their core's cruise). A
+    # `show: values` tile shows one, the text filters facet on it, and the
+    # Data grid leads with it.
+    inherit: list[str] = []
     # The search box's example query.
     placeholder: str = 'e.g. keyword "exact phrase" -excluded'
     # The level the quick-launch Map button opens on its Map sub-tab; None =
@@ -1153,7 +1159,9 @@ class NodeConfig(BaseModel):
         # needs a number column.
         tables = self.load_data_model(self.data_model.latest)["tables"]
         every = {k: v for t in tables.values() for k, v in t.get("columns", {}).items()}
-        geography = {g: every.get(g, {}) for g in self.search.geography.columns}
+        if unknown := [c for c in self.search.inherit if c not in every]:
+            raise ValueError(f"search.inherit names columns {unknown} no table has")
+        geography = {g: every.get(g, {}) for g in self.inherited_columns}
         for level in self.search.levels:
             columns = tables.get(level.table, {}).get("columns")
             if columns is None:
@@ -1274,6 +1282,12 @@ class NodeConfig(BaseModel):
                     out.setdefault(column)
         return list(out)
 
+    @property
+    def inherited_columns(self) -> list[str]:
+        """The columns a record's `summary._all` takes from the records above
+        it that it names: the geography, then `search.inherit`."""
+        return list(dict.fromkeys([*self.search.geography.columns, *self.search.inherit]))
+
     def text_columns(self, table: str) -> list[str]:
         """The text columns (TEXT_TYPES, ids and download-only ones left out)
         of a hierarchy table whose values its docs' `summary._all` holds, in
@@ -1299,7 +1313,7 @@ class NodeConfig(BaseModel):
                     out.setdefault(column)
         if table in self.hierarchy[1:]:
             above = self.hierarchy[1 : self.hierarchy.index(table)]
-            for column in self.search.geography.columns:
+            for column in self.inherited_columns:
                 if any(text(tables.get(t, {}).get("columns", {}).get(column, {})) for t in above):
                     out.setdefault(column)
         return list(out)
@@ -1482,6 +1496,8 @@ class NodeConfig(BaseModel):
             "doi_prefix": self.doi.prefix,
             # The Geography tile's columns and the search box's example query.
             "geography": self.search.geography.model_dump(),
+            # The inherited columns the Data grid leads its rows with.
+            "inherit": self.search.inherit,
             "search_placeholder": self.search.placeholder,
             # The quick-launch buttons: the Map button's level (None: no map)
             # and the buttons' names in order (None: Map + every plugin view).

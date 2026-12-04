@@ -12,7 +12,8 @@ For a node with hierarchy [contribution, A, B, ...] this produces:
   merged under `summary.<level>` (each column's first value) plus
   `_n_results` (how many rows, the level's `count_field`), the raw rows in
   `rows`, and per-doc `_all` values (with the geography, the node YAML's
-  `search.geography` columns, of the records above it that it names),
+  `search.geography` and `search.inherit` columns, of the records above it
+  that it names),
   including its `_geo_point`: every
   distinct lat/lon of its rows and, for an area (a table with a box), of the
   rows below it that name it (a location's sites' and samples'), one point
@@ -561,7 +562,7 @@ def summarize_stream(
     def share(value):
         return shared.setdefault(value, value)
 
-    geography = node.search.geography.columns
+    geography = node.inherited_columns
     areas = node.area_tables
     bodies = planetary_bodies(node, parsed)
     levels = hierarchy[1:]

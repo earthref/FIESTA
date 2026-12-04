@@ -111,8 +111,23 @@ function compareCells(a: unknown, b: unknown): number {
  * sort (on their rows' smallest or largest value), so with `sort` the hit's
  * own rows are ordered the same way (blanks last).
  */
-export function rowsOfHit(hit: SearchResult, h: number, sort?: GridSort): GridRow[] {
-  const rows = Array.isArray(hit.rows) ? (hit.rows as Record<string, unknown>[]) : [];
+export function rowsOfHit(
+  hit: SearchResult,
+  h: number,
+  sort?: GridSort,
+  inherit?: string[],
+): GridRow[] {
+  const own = Array.isArray(hit.rows) ? (hit.rows as Record<string, unknown>[]) : [];
+  // The `inherit` columns the rows lack, from the record's summary._all (what
+  // the records above it that it names hold: a section's core's cruise).
+  const all = (hit.summary as { _all?: Record<string, unknown> } | undefined)?._all;
+  const lead: Record<string, unknown> = {};
+  for (const column of inherit ?? []) {
+    const value = all?.[column];
+    const text = Array.isArray(value) ? value.join(", ") : value;
+    if (!isBlank(text)) lead[column] = text;
+  }
+  const rows = Object.keys(lead).length ? own.map((row) => ({ ...lead, ...row })) : own;
   const ordered = sort
     ? [...rows].sort((a, b) => {
         const blankA = isBlank(a?.[sort.key]);
@@ -285,6 +300,7 @@ export function RowsGrid({
   overscan = 25,
   onRange,
   table,
+  lead,
   onRowClick,
   selected,
   scrollTo,
@@ -299,6 +315,8 @@ export function RowsGrid({
   columns: string[];
   /** The data-model table the rows are from, for the header's names and types. */
   table?: string;
+  /** Columns shown first that the table lacks (the rows' inherited ones). */
+  lead?: string[];
   onRowClick?: (row: GridRow) => void;
   selected?: string;
   scrollTo?: number;
@@ -323,7 +341,7 @@ export function RowsGrid({
   /** The selected row's cell in this column is outlined and scrolled into view. */
   selectedColumn?: string;
 }) {
-  const model = useDataModelTable(table);
+  const model = useDataModelTable(table, lead);
   // The data model's order (its columns' positions), then columns it lacks in
   // the order they were seen. With row links, each row's number shows its
   // contribution and row ids, so those columns are left out.
