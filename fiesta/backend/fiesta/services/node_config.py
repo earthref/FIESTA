@@ -330,7 +330,10 @@ def check_pages_and_filters(node: NodeConfig, files: dict[str, bytes]) -> list[s
             if level not in levels:
                 errors.append(f"filter {f.key!r}: no search level {level!r}")
     for conversion in node.search.unit_conversions:
-        for column in (conversion.unit_column, *conversion.all_columns):
+        # A conversion with a default_unit may name a unit column its tables
+        # do not have (SC's ages are always Ma).
+        required = [] if conversion.default_unit else [conversion.unit_column]
+        for column in (*required, *conversion.all_columns):
             if column not in columns:
                 errors.append(
                     f"unit conversion {conversion.unit_column!r}: {column!r} is not a column "

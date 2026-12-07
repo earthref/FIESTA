@@ -2052,6 +2052,19 @@ def test_node_tree_round_trips_and_validates():
         svc.validate_files("karar", {**files, "karar.yaml": missing_table})
 
 
+def test_unit_conversion_with_a_default_unit_needs_no_unit_column():
+    """SC's ages are always Ma: its conversion names a unit column the data
+    model lacks and gives `default_unit`. Without the default it is an error."""
+    from fiesta.services import node_config as svc
+
+    files = svc.read_tree(CONFIG_DIR, "sc")
+    assert b"      default_unit: Ma\n" in files["sc.yaml"]
+    svc.validate_files("sc", files)
+    no_default = files["sc.yaml"].replace(b"      default_unit: Ma\n", b"", 1)
+    with pytest.raises(svc.ConfigError, match="'age_unit' is not a column"):
+        svc.validate_files("sc", {**files, "sc.yaml": no_default})
+
+
 def test_node_paths_stay_inside_the_node():
     from fiesta.services import node_config as svc
 
