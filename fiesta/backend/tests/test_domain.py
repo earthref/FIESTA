@@ -3211,6 +3211,84 @@ def test_reference_metadata_in_the_legacy_shape():
     assert contribution_meta(Row(), Person(), row.reference)["_reference"]["year"] == 2019
 
 
+def test_reference_fetch_rate_limited():
+    """A registry's 429 is `RateLimited` with its Retry-After (bounded), not an
+    error the DOI is charged with: `drain` stops asking, leaves the refused DOI
+    and the rest of the batch untouched, and says how long to wait."""
+    import asyncio
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+
+    import httpx
+    import pytest
+
+    from fiesta.db.models import DoiReference
+    from fiesta.services import references as refs
+
+    def answer(status, headers=None):
+        request = httpx.Request("GET", refs.CROSSREF + "10.1/x")
+        return httpx.Response(status, headers=headers or {}, request=request)
+
+    for headers, wait in (({"Retry-After": "120"}, 120), ({}, refs.RATE_LIMIT_WAIT),
+                          ({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, refs.RATE_LIMIT_WAIT),
+                          ({"Retry-After": "86400"}, refs.MAX_WAIT)):
+        with pytest.raises(refs.RateLimited) as caught:
+            refs._raise_for(answer(429, headers))
+        assert caught.value.wait == wait
+    with pytest.raises(httpx.HTTPStatusError):
+        refs._raise_for(answer(503))
+
+    due = datetime(2026, 11, 28, tzinfo=UTC)
+    rows = [
+        DoiReference(doi=f"10.1/{i}", status="pending", attempts=0, due_at=due) for i in range(6)
+    ]
+    asked = []
+
+    async def fetch(client, doi):
+        asked.append(doi)
+        if doi == "10.1/1":
+            raise refs.RateLimited(refs.CROSSREF + doi, "30")
+        return "not_found", None, None, refs.KEEP
+
+    class Result:
+        def scalars(self):
+            return self
+
+        def all(self):
+            return rows
+
+    class Session:
+        async def execute(self, statement):
+            return Result()
+
+        async def commit(self):
+            pass
+
+    @asynccontextmanager
+    async def session():
+        yield Session()
+
+    @asynccontextmanager
+    async def client():
+        yield None
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr(refs, "fetch", fetch)
+    patch.setattr(refs, "CONCURRENCY", 1)
+    patch.setattr(refs, "_client", client)
+    patch.setattr(refs, "get_sessionmaker", lambda: session)
+    try:
+        counts = asyncio.run(refs.drain())
+    finally:
+        patch.undo()
+    assert asked == ["10.1/0", "10.1/1"]  # nothing asked after the 429
+    outcome = [counts[k] for k in ("not_found", "limited", "error", "wait")]
+    assert outcome == [1, 5, 0, 30]
+    assert rows[0].status == "not_found"
+    for row in rows[1:]:  # untouched: still due, first in line, no attempt charged
+        assert (row.status, row.attempts, row.due_at, row.error) == ("pending", 0, due, None)
+
+
 def test_reference_openalex_fills_orcids_citations_and_details():
     """OpenAlex's ORCIDs fill in authors the registry has none for (by position
     and family name, accents folded), `n_citations` is the larger count, and the

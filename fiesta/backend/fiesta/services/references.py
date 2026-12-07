@@ -7,7 +7,9 @@ cache and sets `summary.contribution._reference` on the search docs of every
 contribution citing them, falling back to reindex events when search is down.
 Indexing reads the cache (`lookup`) and never calls out, so a registry outage
 only leaves `_reference` as `{doi}`. Each DOI is fetched again a week later,
-which keeps `n_citations` current.
+which keeps `n_citations` current. The worker fetches in its own loop
+(`serve`), beside the outbox's indexing; a registry's 429 pauses it for the
+Retry-After it asks, and the DOIs it was refused keep their place in line.
 
 OpenAlex is asked too (`fetch_openalex`): its ORCIDs fill in authors the
 registry has none for, and `n_citations` is the larger of the registry's and
@@ -64,6 +66,28 @@ BATCH = 20
 # Crossref's polite pool allows 3 concurrent requests.
 CONCURRENCY = 3
 TIMEOUT = 20.0
+# A 429 without a usable Retry-After waits this long; none waits longer than MAX_WAIT.
+RATE_LIMIT_WAIT = 60.0
+MAX_WAIT = 3600.0
+
+
+class RateLimited(httpx.HTTPError):
+    """A registry answered 429: stop asking until `wait` seconds have passed."""
+
+    def __init__(self, url: str, retry_after: str | None):
+        try:
+            wait = float(retry_after) if retry_after else RATE_LIMIT_WAIT
+        except ValueError:  # an HTTP date: not worth parsing, wait the default
+            wait = RATE_LIMIT_WAIT
+        self.wait = min(max(wait, 1.0), MAX_WAIT)
+        super().__init__(f"429 Too Many Requests from {url}; retry in {self.wait:.0f}s")
+
+
+def _raise_for(response: httpx.Response) -> None:
+    if response.status_code == 429:
+        raise RateLimited(str(response.url), response.headers.get("Retry-After"))
+    response.raise_for_status()
+    raise httpx.HTTPError(f"{response.url.host} answered {response.status_code}")
 
 
 def normalize(doi: str | None) -> str | None:
@@ -493,16 +517,14 @@ async def fetch(client: httpx.AsyncClient, doi: str) -> tuple:
         raw = response.json()["message"]
         return "ok", "crossref", raw, await fetch_openalex(client, doi)
     if response.status_code != 404:
-        response.raise_for_status()
-        raise httpx.HTTPError(f"crossref answered {response.status_code}")
+        _raise_for(response)
     response = await client.get(DATACITE + quote(doi, safe="/"))
     if response.status_code == 200:
         raw = response.json()["data"]["attributes"]
         return "ok", "datacite", raw, await fetch_openalex(client, doi)
     if response.status_code == 404:
         return "not_found", None, None, KEEP
-    response.raise_for_status()
-    raise httpx.HTTPError(f"datacite answered {response.status_code}")
+    _raise_for(response)
 
 
 def _client() -> httpx.AsyncClient:
@@ -545,8 +567,11 @@ async def _apply(row: DoiReference, outcome) -> bool:
 
 async def drain(limit: int = BATCH) -> dict:
     """Fetch up to `limit` due DOIs and bring their contributions' search
-    docs up to date; returns counts by outcome."""
-    counts = {"ok": 0, "not_found": 0, "error": 0, "updated": 0}
+    docs up to date; returns counts by outcome. A 429 stops the batch: the
+    DOIs it left unfetched (and the one refused) keep their place in the
+    queue, untouched, and `wait` says how many seconds to leave the
+    registries alone before draining again (0 when not rate limited)."""
+    counts = {"ok": 0, "not_found": 0, "error": 0, "limited": 0, "updated": 0, "wait": 0.0}
     async with get_sessionmaker()() as session:
         rows = (
             (
@@ -564,24 +589,56 @@ async def drain(limit: int = BATCH) -> dict:
         if not rows:
             return counts
         gate = asyncio.Semaphore(CONCURRENCY)
+        limited: list[RateLimited] = []
         async with _client() as client:
 
             async def one(doi):
                 async with gate:
-                    return await fetch(client, doi)
+                    if limited:
+                        return None  # not asked: a registry is rate limiting us
+                    try:
+                        return await fetch(client, doi)
+                    except RateLimited as exc:
+                        limited.append(exc)
+                        return None
 
             outcomes = await asyncio.gather(*(one(r.doi) for r in rows), return_exceptions=True)
         changed = {}
         for row, outcome in zip(rows, outcomes, strict=True):
+            if outcome is None:
+                counts["limited"] += 1
+                continue
             if await _apply(row, outcome):
                 changed[row.doi] = row.reference
             counts["error" if isinstance(outcome, BaseException) else row.status] += 1
             if isinstance(outcome, BaseException):
                 logger.warning("reference %s: %s", row.doi, row.error)
         await session.commit()
+    if limited:
+        counts["wait"] = max(exc.wait for exc in limited)
+        logger.warning("reference fetch rate limited: %s", limited[0])
     if changed:
         counts["updated"] = await update_contributions(changed)
     return counts
+
+
+async def serve(idle: float = 15.0) -> None:
+    """Fetch due DOIs forever, on its own (the outbox worker runs it beside the
+    event loop, so a long indexing pass never holds the fetches back, nor a
+    slow search update the indexing): back to back while there are some,
+    `idle` seconds apart when there are none, as long as a 429 asks."""
+    while True:
+        try:
+            counts = await drain()
+        except Exception as exc:
+            logger.warning("reference fetch failed: %s", exc)
+            counts = {}
+        if counts.get("wait"):
+            await asyncio.sleep(counts["wait"])
+        elif not any(counts.get(k) for k in ("ok", "not_found", "error")):
+            await asyncio.sleep(idle)
+        else:
+            await asyncio.sleep(1)
 
 
 async def update_contributions(references: dict[str, dict]) -> int:

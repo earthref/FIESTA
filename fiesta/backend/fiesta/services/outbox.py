@@ -95,21 +95,22 @@ async def drain(node, limit=100, contribution_ids=None):
 
 
 async def serve():
-    """Drain every served node's outbox, forever, and fetch due reference
-    DOIs; nodes published in the admin UI join (and changed configs apply)
+    """Drain every served node's outbox, forever, and beside it fetch due
+    reference DOIs (`references.serve`, its own loop: one used to run once per
+    pass of every node's outbox, so a long indexing pass held them back for
+    hours); nodes published in the admin UI join (and changed configs apply)
     within a refresh interval."""
     from fiesta.nodeconfig import get_deployment
     from fiesta.services.node_config import maybe_refresh
 
-    while True:
-        await maybe_refresh()
-        for node in get_deployment().node_list:
-            try:
-                await drain(node)
-            except Exception as exc:
-                logger.warning("outbox poll failed for %s: %s", node.node.slug, exc)
-        try:
-            await references.drain()
-        except Exception as exc:
-            logger.warning("reference fetch failed: %s", exc)
-        await asyncio.sleep(2)
+    async def events():
+        while True:
+            await maybe_refresh()
+            for node in get_deployment().node_list:
+                try:
+                    await drain(node)
+                except Exception as exc:
+                    logger.warning("outbox poll failed for %s: %s", node.node.slug, exc)
+            await asyncio.sleep(2)
+
+    await asyncio.gather(events(), references.serve())
