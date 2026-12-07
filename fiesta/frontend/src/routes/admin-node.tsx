@@ -193,10 +193,7 @@ function PublishModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            disabled={!v?.can_publish || !message.trim() || publish.isPending}
-            onClick={() => publish.mutate()}
-          >
+          <Button disabled={!v?.can_publish || publish.isPending} onClick={() => publish.mutate()}>
             {publish.isPending ? "Publishing…" : "Publish"}
           </Button>
         </>
@@ -248,8 +245,8 @@ function PublishModal({
               )}
             </div>
             <Field
-              label="What changed and why"
-              hint={`Recorded in the history and the commit message. Publishing makes the draft live immediately and writes it to ${destination}.`}
+              label="What changed and why (optional)"
+              hint={`Recorded in the history and the commit message when given. Publishing makes the draft live immediately and writes it to ${destination}.`}
             >
               <textarea
                 rows={3}

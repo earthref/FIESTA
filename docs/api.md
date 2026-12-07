@@ -142,7 +142,7 @@ routes are 409 on a deployment with `FIESTA_NODE_CONFIG_SOURCE=files`.
 | POST | `/v2/admin/nodes/{slug}/draft` | node | open the draft, optionally `{from_revision: n}` to roll back |
 | DELETE | `/v2/admin/nodes/{slug}/draft` | node | discard the draft |
 | GET | `/v2/admin/nodes/{slug}/validate?rev=` | node | `{ok, errors, protected_changes, can_publish, changes}` |
-| POST | `/v2/admin/nodes/{slug}/publish` | node | `{message, lock_version?}` — validate, go live, write to the repository |
+| POST | `/v2/admin/nodes/{slug}/publish` | node | `{message?, lock_version?}` — validate, go live, write to the repository |
 | POST | `/v2/admin/nodes/{slug}/revisions/{n}/write` | node | retry the repository write of the published revision |
 
 `rev` is `current` (draft if open, else published; the default), `draft`,
