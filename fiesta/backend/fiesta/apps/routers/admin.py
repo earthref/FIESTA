@@ -628,7 +628,7 @@ async def validate(record: AdminNode, session: SessionDep, user: CurrentUser, re
 
 
 class PublishIn(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(default="", max_length=2000)
     lock_version: int | None = None
 
 
@@ -647,7 +647,9 @@ async def _write_to_repo(revision: NodeRevision) -> None:
 @router.post("/nodes/{slug}/publish")
 async def publish(record: AdminNode, payload: PublishIn, session: SessionDep, user: CurrentUser):
     try:
-        revision = await svc.publish(session, record, user, payload.lock_version, payload.message)
+        revision = await svc.publish(
+            session, record, user, payload.lock_version, payload.message.strip()
+        )
     except (svc.ConfigError, svc.Conflict, PermissionError, KeyError) as exc:
         raise _errors(exc) from None
     await session.commit()
