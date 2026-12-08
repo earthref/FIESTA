@@ -157,11 +157,11 @@ pages: []
 features:
   plugins: [sample-tiles]
 
-# Production serves the API but not the web app at /SC/ — the legacy CGI
-# catalog still answers there until cutover; a local stack serves both.
+# The API and the web app at /SC/ are both served (web: false would keep the
+# node out of the SPA and the portal bar outside a local stack).
 publish:
   api: true
-  web: false
+  web: true
 
 # Local fixtures only; never read during normal application startup. The
 # catalog itself is generated from earthref.org/SC by fiesta/scripts/sc-legacy-catalog.py.
