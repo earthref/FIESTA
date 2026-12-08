@@ -416,6 +416,24 @@ configurations/rd/README.md.
   each one leaves about 11 GB behind; both have the live index's doc count, and deleting
   them frees the space (the second is the only way back to the pre-rebuild index).
 
+## 2026-12-07 — Deploy runs red on fiesta-ct
+
+- [ ] **Fix file ownership on fiesta-ct so the deploy script can finish.** Deploy runs
+      47475670291, 47786973026 and 47789065168 swap the release and pass the health
+      checks, then exit 1: pruning the old release (`/srv/fiesta/releases/20261202-235757-5349712`)
+      hits "Permission denied" on `.pyc` files under its `fiesta/backend/.venv`, which a
+      different user than the runner wrote (most likely the API service compiling
+      bytecode at import). The same run's `git fetch` cannot lock
+      `/srv/fiesta/src/.git/refs/remotes/origin/feat/*` and `gc` fails, so part of that
+      clone is also owned by another user. Remove or chown the stuck release and the
+      clone's `.git`, then stop it recurring (run the services as the runner's user, or
+      `PYTHONDONTWRITEBYTECODE=1` in their units, or `uv sync --compile-bytecode` in
+      `deploy-fiesta.sh`), and re-run the Deploy workflow.
+- [ ] **Check dev's health line after the "Health check: probe the node's bucket" PR
+      deploys.** `/v2/health-check` reported `"storage": false`; the PR assumes the
+      cause was `list_buckets` being denied to the bucket-scoped IAM user. If it is
+      still false, the API's S3 credentials or region on fiesta-ct are wrong.
+
 ## 2026-11-13 — dev host unresponsive
 
 - [ ] **Check fiesta-ct (dev.earthref.org).** From about 20:51 UTC every API request
