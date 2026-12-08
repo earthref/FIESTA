@@ -115,12 +115,11 @@ plugins:
     table: values
     column: element
 
-# The API serves it (so its data source can sync it); production's SPA and
-# portal bar do not list it until it is signed off. Local stacks serve it
-# either way.
+# The API serves it (so its data source can sync it) and the SPA and portal
+# bar list it (web: false would hide it outside a local stack).
 publish:
   api: true
-  web: false
+  web: true
 
 # The data source, read only by configurations/sources/rd.py: the legacy
 # earthref.org/GERMRD pages and downloads, cached by its --fetch.

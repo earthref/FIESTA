@@ -363,9 +363,10 @@ configurations/rd/README.md.
       Data source tab (the first run fetches about 1,500 legacy pages into
       `/var/lib/fiesta-ops/sources/rd`, ~15 min), or Claude runs it from the laptop.
       The legacy database is frozen, so `legacy.sync` can stay off afterwards.
-- [ ] **Decide when RD goes public** (`publish.web: true` in `configurations/rd.yaml`)
-      and whether `earthref.org/GERMRD/<id>/` then redirects to the FIESTA
-      contribution with the same ID.
+- [ ] **Decide whether `earthref.org/GERMRD/<id>/` redirects to the FIESTA
+      contribution with the same ID.** RD is public in the web app since
+      2026-12-08 (`publish.web: true` in `configurations/rd.yaml`, served on
+      dev.earthref.org).
 - [ ] **Name the `¿` values.** The legacy database lost two isotope names to `¿`
       (`¿` and `¿-Pb`, Pb isotope parameters such as µ or κ); someone who knows the
       source tables says which, and the sync maps them (configurations/rd/README.md).
@@ -765,9 +766,10 @@ Every path outside the repo has to follow; the layout PR waits for the first ite
   `erda.sdsc.edu/maps/<area>/{JPG,GRD}/` (404 now) and earthref.org answers the
   same paths with HTML. If they survive on MARFIK or an SDSC backup, say where;
   the SC `maps` rows carry each file's name and legacy file id to attach them by.
-- [ ] **Decide when FIESTA serves `/SC/`.** `publish.web` is false in
-  `configurations/sc.yaml` because the legacy CGI catalog still answers at
-  `earthref.org/SC/`; flip it at that node's cutover.
+- [ ] **Route `earthref.org/SC/` to FIESTA at that node's cutover.**
+  `publish.web` is true in `configurations/sc.yaml` since 2026-12-08 (served on
+  dev.earthref.org); the legacy CGI catalog still answers at `earthref.org/SC/`
+  in production until the proxy is switched.
 
 ## 2026-10-01 — Scheduled operations on MARFIK3
 
