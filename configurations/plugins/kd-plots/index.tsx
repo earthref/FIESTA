@@ -1,6 +1,6 @@
-// The kd-plots plugin's UI: a "Kd Plots" sub-tab on its search levels and a
-// tab in the contribution modal, both the spider / Onuma / Kd-by-element
-// view (kd-plots-view.tsx) over the matching Kd rows.
+// The kd-plots plugin's UI: a "Kd Plots" sub-tab (its `label`) on its search
+// levels and a tab in the contribution modal, both the spider / Onuma /
+// by-element view (kd-plots-view.tsx) over the matching rows.
 import { lazy, Suspense } from "react";
 import { PageSpinner } from "@/components/ui/spinner";
 import { useOpenContribution } from "@/lib/contribution-modal";
@@ -10,7 +10,6 @@ import { type KdPlotsOptions, kdPlotsOptions } from "./kd-plots-data";
 // echarts lives in a lazily loaded chunk so other views never pay for it.
 const KdPlotsView = lazy(() => import("./kd-plots-view"));
 
-const VIEW_NAME = "Kd Plots";
 const TAB_KEY = "kd-plots";
 
 function KdPlotsSubTab({ ctx, options }: { ctx: PluginSubTabContext; options: KdPlotsOptions }) {
@@ -39,7 +38,7 @@ const kdPlotsPlugin: PluginModule = {
     return [
       {
         key: TAB_KEY,
-        label: VIEW_NAME,
+        label: options.label,
         countTable: options.table,
         render: ({ id, privateKey }) => (
           <Suspense fallback={<PageSpinner label="Loading plots…" />}>
@@ -61,7 +60,7 @@ const kdPlotsPlugin: PluginModule = {
     if (!options.levels.includes(level.name)) return [];
     return [
       {
-        name: VIEW_NAME,
+        name: options.label,
         countTable: options.table,
         render: (ctx) => <KdPlotsSubTab ctx={ctx} options={options} />,
       },

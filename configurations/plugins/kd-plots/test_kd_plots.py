@@ -32,3 +32,35 @@ def test_options_are_checked_against_the_node(kdd_node):
         active_plugins(_with_options(kdd_node, {"levels": ["Elements"]}))
     with pytest.raises(ValueError, match="do not search the 'kds' table"):
         active_plugins(_with_options(kdd_node, {"levels": ["Contributions"]}))
+
+
+def test_rd_plots_concentrations(rd_node):
+    plugin = {p.name: p for p in active_plugins(rd_node)}["kd-plots"]
+    options = plugin.options(rd_node)
+    assert options.quantity == "Concentration" and options.label == "Plots"
+    assert options.views == ["spider", "distribution"]
+    assert options.unit == "unit" and options.to_unit == "ppm"
+    config = plugin.frontend_config(rd_node)
+    assert config["where"] == {"quantity": "Element"}
+    assert config["normalizations"][0] == {
+        "label": "CI chondrite (McDonough & Sun 1995)",
+        "contribution": "49",
+        "where": {"citation": "McDonough & Sun 1995"},
+    }
+    assert config["labels"] == {"reservoir": "Reservoir", "citation": "Citation"}
+
+
+def test_concentration_options_are_checked(rd_node):
+    def rd(options):
+        return _with_options(rd_node, {**rd_node.plugins["kd-plots"], **options})
+
+    with pytest.raises(ValueError, match="to_unit 'mol/kg' is not a known unit"):
+        active_plugins(rd({"to_unit": "mol/kg"}))
+    with pytest.raises(ValueError, match=r"\['kind'\] are not values columns"):
+        active_plugins(rd({"where": {"kind": "Element"}}))
+    with pytest.raises(ValueError, match=r"\['units'\] are not values columns"):
+        active_plugins(rd({"unit": "units"}))
+    with pytest.raises(ValueError, match="views"):
+        active_plugins(rd({"views": []}))
+    with pytest.raises(ValueError, match="views"):
+        active_plugins(rd({"views": ["ternary"]}))

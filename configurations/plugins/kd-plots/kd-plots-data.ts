@@ -1,9 +1,19 @@
 // The Kd plots' data: the search's Kd rows (GET /search/<table>/values), each
 // with its plotted value and error interval, grouped into patterns (a
 // contribution's rows sharing the pattern columns: one line on a plot) and
-// colour groups.
+// colour groups. A node plotting concentrations instead (RD) converts each
+// row to one unit and may divide it by a reference pattern (normalization).
 import type { NodeConfig } from "@/lib/types";
 import { type ElementInfo, elementOf } from "./kd-plots-elements";
+import { unitFactor } from "./kd-plots-units";
+
+export type PlotView = "spider" | "onuma" | "distribution";
+
+export interface Normalization {
+  label: string;
+  contribution: string;
+  where: Record<string, string>;
+}
 
 export interface KdPlotsOptions {
   table: string;
@@ -15,7 +25,28 @@ export interface KdPlotsOptions {
   kd_high: string;
   pattern_columns: string[];
   labels: Record<string, string>;
+  /** The sub-tab's and contribution tab's name. */
+  label: string;
+  /** What the values are, on axes and in tooltips ("Kd", "Concentration"). */
+  quantity: string;
+  views: PlotView[];
+  /** A dashed <quantity> = 1 line (always when normalized). */
+  unity_line: boolean;
+  /** Only rows whose columns have these values (case ignored) are plotted. */
+  where: Record<string, string>;
+  /** The column with each row's unit; rows are converted to `to_unit`. */
+  unit: string | null;
+  to_unit: string;
+  normalizations: Normalization[];
 }
+
+const ALL_VIEWS: PlotView[] = ["spider", "onuma", "distribution"];
+const textMap = (v: unknown): Record<string, string> =>
+  v && typeof v === "object"
+    ? Object.fromEntries(
+        Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, String(x)]),
+      )
+    : {};
 
 const cache = new WeakMap<NodeConfig, KdPlotsOptions>();
 
@@ -44,6 +75,22 @@ function parseOptions(config: NodeConfig): KdPlotsOptions {
     kd_high: raw.kd_high ?? "kd_high",
     pattern_columns: pattern,
     labels: raw.labels ?? {},
+    label: typeof raw.label === "string" ? raw.label : "Kd Plots",
+    quantity: typeof raw.quantity === "string" ? raw.quantity : "Kd",
+    views: Array.isArray(raw.views)
+      ? ALL_VIEWS.filter((v) => (raw.views as string[]).includes(v))
+      : ALL_VIEWS,
+    unity_line: raw.unity_line ?? true,
+    where: textMap(raw.where),
+    unit: typeof raw.unit === "string" ? raw.unit : null,
+    to_unit: typeof raw.to_unit === "string" ? raw.to_unit : "ppm",
+    normalizations: Array.isArray(raw.normalizations)
+      ? raw.normalizations.map((n) => ({
+          label: String(n.label),
+          contribution: String(n.contribution),
+          where: textMap(n.where),
+        }))
+      : [],
   };
 }
 
@@ -57,8 +104,13 @@ export interface SearchValues {
 /** The summary fields a plot reads, in `rowsFrom`'s order. */
 export function valueFields(o: KdPlotsOptions): string[] {
   const own = [o.element, o.kd, o.kd_sigma, o.kd_low, o.kd_high, "row_id", ...o.pattern_columns];
+  const extra = [
+    ...(o.unit ? [o.unit] : []),
+    ...Object.keys(o.where),
+    ...o.normalizations.flatMap((n) => Object.keys(n.where)),
+  ];
   return [
-    ...own.map((c) => `summary.${o.table}.${c}`),
+    ...[...new Set([...own, ...extra])].map((c) => `summary.${o.table}.${c}`),
     "summary.contribution.id",
     "summary.contribution._reference.citation",
   ];
@@ -85,6 +137,11 @@ export interface KdRow {
   /** The pattern columns' values ("" when not given). */
   attrs: Record<string, string>;
   pattern: number;
+  /** The row's own unit, when the plot converts units. */
+  unit?: string;
+  /** What its plotted values are of its own (kd, sigma, low, high): the unit
+   * conversion over the reference's value; 1 without either. */
+  scale: number;
 }
 
 export interface Pattern {
@@ -101,8 +158,15 @@ export interface Pattern {
 export interface KdData {
   rows: KdRow[];
   patterns: Pattern[];
-  /** Rows with no positive Kd or range, or no known element. */
-  skipped: { noValue: number; unknown: Map<string, number> };
+  /** Rows with no positive Kd or range, or no known element; with units,
+   * rows in a unit that does not convert ("wt%ox Ce", "no unit"); normalized,
+   * elements the reference lacks. */
+  skipped: {
+    noValue: number;
+    unknown: Map<string, number>;
+    noUnit: Map<string, number>;
+    noReference: Map<string, number>;
+  };
   total: number;
   truncated: boolean;
 }
@@ -117,21 +181,85 @@ const nonNegative = (v: unknown): number | undefined => {
 };
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 
-export function kdDataFrom(page: SearchValues, o: KdPlotsOptions): KdData {
+type Row = SearchValues["rows"][number];
+
+/** A row's reader over the page's fields, and its `where` test. */
+function reader(page: SearchValues, o: KdPlotsOptions) {
   const at = new Map(page.fields.map((f, i) => [f, i]));
-  const col = (row: SearchValues["rows"][number], c: string) => row[at.get(c) ?? -1];
+  const col = (row: Row, c: string) => row[at.get(c) ?? -1];
   const own = (c: string) => `summary.${o.table}.${c}`;
+  const matches = (row: Row, where: Record<string, string>) =>
+    Object.entries(where).every(
+      ([c, want]) => text(col(row, own(c))).toLowerCase() === want.trim().toLowerCase(),
+    );
+  return { col, own, matches };
+}
+
+/** A row's unit and its factor to the plot's unit (1 without a unit column). */
+function conversion(
+  row: Row,
+  symbol: string,
+  o: KdPlotsOptions,
+  col: (r: Row, c: string) => unknown,
+) {
+  if (!o.unit) return { unit: undefined, factor: 1 };
+  const unit = text(col(row, `summary.${o.table}.${o.unit}`));
+  return { unit, factor: unit ? unitFactor(unit, symbol, o.to_unit) : undefined };
+}
+
+/**
+ * A reference pattern for normalizing: its rows (a contribution's, matching
+ * the normalization's `where` and the plot's own) converted to the plot's
+ * unit, each element's median value.
+ */
+export function referenceValues(
+  page: SearchValues,
+  o: KdPlotsOptions,
+  where: Record<string, string>,
+): Map<string, number> {
+  const { col, own, matches } = reader(page, o);
+  const values = new Map<string, number[]>();
+  for (const row of page.rows) {
+    if (!matches(row, o.where) || !matches(row, where)) continue;
+    const element = elementOf(text(col(row, own(o.element))));
+    if (!element) continue;
+    const { factor } = conversion(row, element.symbol, o, col);
+    const kd = positive(col(row, own(o.kd)));
+    if (!factor || kd === undefined) continue;
+    const list = values.get(element.symbol) ?? [];
+    list.push(kd * factor);
+    values.set(element.symbol, list);
+  }
+  const out = new Map<string, number>();
+  for (const [symbol, list] of values) {
+    list.sort((a, b) => a - b);
+    const m = list.length;
+    out.set(symbol, m % 2 ? list[(m - 1) / 2] : Math.sqrt(list[m / 2 - 1] * list[m / 2]));
+  }
+  return out;
+}
+
+export function kdDataFrom(
+  page: SearchValues,
+  o: KdPlotsOptions,
+  reference?: Map<string, number>,
+): KdData {
+  const { col, own, matches } = reader(page, o);
   const rows: KdRow[] = [];
   const unknown = new Map<string, number>();
+  const noUnit = new Map<string, number>();
+  const noReference = new Map<string, number>();
+  const bump = (m: Map<string, number>, key: string) => m.set(key, (m.get(key) ?? 0) + 1);
   let noValue = 0;
   const ordered = page.rows
+    .filter((row) => matches(row, o.where))
     .map((row) => ({ row, id: Number(col(row, own("row_id"))) }))
     .sort((a, b) => (Number.isFinite(a.id) && Number.isFinite(b.id) ? a.id - b.id : 0));
   for (const { row } of ordered) {
     const symbol = text(col(row, own(o.element)));
     const element = elementOf(symbol);
     if (!element) {
-      if (symbol) unknown.set(symbol, (unknown.get(symbol) ?? 0) + 1);
+      if (symbol) bump(unknown, symbol);
       else noValue++;
       continue;
     }
@@ -139,19 +267,34 @@ export function kdDataFrom(page: SearchValues, o: KdPlotsOptions): KdData {
     const sigma = nonNegative(col(row, own(o.kd_sigma)));
     const low = positive(col(row, own(o.kd_low)));
     const high = positive(col(row, own(o.kd_high)));
-    const value = kd ?? (low && high ? Math.sqrt(low * high) : (low ?? high));
-    if (value === undefined) {
+    const raw = kd ?? (low && high ? Math.sqrt(low * high) : (low ?? high));
+    if (raw === undefined) {
       noValue++;
       continue;
     }
+    const { unit, factor } = conversion(row, element.symbol, o, col);
+    if (factor === undefined) {
+      bump(noUnit, unit ? `${unit} ${element.symbol}` : "no unit");
+      continue;
+    }
+    let scale = factor;
+    if (reference) {
+      const ref = reference.get(element.symbol);
+      if (!ref) {
+        bump(noReference, element.symbol);
+        continue;
+      }
+      scale /= ref;
+    }
+    const value = raw * scale;
     let lo: number | undefined;
     let hi: number | undefined;
     if (kd !== undefined && sigma !== undefined && sigma > 0) {
-      lo = kd - sigma > 0 ? kd - sigma : undefined;
-      hi = kd + sigma;
+      lo = kd - sigma > 0 ? (kd - sigma) * scale : undefined;
+      hi = (kd + sigma) * scale;
     } else if (low !== undefined || high !== undefined) {
-      lo = low;
-      hi = high;
+      lo = low !== undefined ? low * scale : undefined;
+      hi = high !== undefined ? high * scale : undefined;
     }
     const attrs: Record<string, string> = {};
     for (const c of o.pattern_columns) attrs[c] = text(col(row, own(c)));
@@ -170,6 +313,8 @@ export function kdDataFrom(page: SearchValues, o: KdPlotsOptions): KdData {
       citation: text(col(row, "summary.contribution._reference.citation")) || undefined,
       attrs,
       pattern: -1,
+      unit,
+      scale,
     });
   }
   // Patterns: a contribution's rows that share the pattern columns (case
@@ -202,7 +347,7 @@ export function kdDataFrom(page: SearchValues, o: KdPlotsOptions): KdData {
   return {
     rows,
     patterns,
-    skipped: { noValue, unknown },
+    skipped: { noValue, unknown, noUnit, noReference },
     total: page.total,
     truncated: Boolean(page.truncated),
   };

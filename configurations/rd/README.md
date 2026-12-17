@@ -97,5 +97,21 @@ whole database is 9 MB of contribution text, loaded by the sync, not the seeds.
 
 ## Plugins
 
-`periodic-table` (the legacy home page's periodic-table browse) counts the
-`values.element` column; isotopes and ratios are not elements and are not counted.
+- `periodic-table` (the legacy home page's periodic-table browse, the **Periodic
+  Table** filter) counts the `values.element` column; isotopes and ratios are not
+  elements and are not counted.
+- `earth-section` (the **Reservoir** filter): the reservoir hierarchy drawn as a
+  cross-section of the Earth. The tree is `reservoirs.json`, the legacy
+  "Reservoir Data Model" page (`earthref.org/GERMRD/datamodel/`: 1,160 nodes,
+  584 linked to a reservoir), with the 151 reservoirs added after that page placed
+  at the unlinked node their name matches, so all 735 sit in it. Each record doc
+  carries its reservoir's path and its ancestors' (`reservoir_path`), so picking a
+  node selects everything below it. Edit placements in that file; a change needs a
+  `fiesta rebuild`.
+- `column-split` (the **Isotope** and **Ratio** filters): the element column's
+  values whose `quantity` is Isotope or Ratio, as the derived columns `isotope`
+  and `ratio`.
+- `kd-plots` (the Values level's **Plots** sub-tab and the contribution's Plots
+  tab): KdD's spider diagram and by-element plot of the element concentrations,
+  converted to ppm, optionally normalized to CI chondrite or the primitive mantle
+  of McDonough & Sun (1995) from reservoirs 49 and 30.
