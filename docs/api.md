@@ -246,6 +246,9 @@ after its YAML is merged and deployed, because the frontend is built per node.
     {"levels": [], "views": [], "filters": ["Age", "Geospatial", "Author", "Contributor"]},
     {"levels": ["Locations"], "views": ["Poles"], "filters": ["Age", "Pole A95", "Geospatial"]}
   ],
+  "specialty_filters": [
+    {"levels": [], "views": [], "filters": ["With Data", "Without Data", "Contribution ID", "Contributed On"]}
+  ],
   "map_colors": [
     {"label": "Age", "field": "age", "unit": "Ma", "scale": 1000000.0, "log": true, "tables": ["locations", "sites"]}
   ],
@@ -295,6 +298,11 @@ name matches a sidebar entry's label or key in any case ("Age", "Geospatial",
 "Periodic Table of Elements"); one matching none is skipped. The
 loader refuses an empty `filters`, a blank name, a name twice in one list (in
 any case) and a level the node does not have.
+
+`specialty_filters` are the node YAML's `search.specialty_filters`, rules of the
+same shape, matched the same way: the filters the sidebar keeps at its foot, in
+order, in a "Specialty Filters" group collapsed until opened or one of them is
+applied. A filter the matching `pinned_filters` rule also pins stays at the top.
 
 `map_colors` are the node YAML's `search.map_colors`, what the
 Map tab's "Color by" menu offers (as `color_by` on `/search/{table}/points`) on

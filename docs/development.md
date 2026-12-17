@@ -423,6 +423,30 @@ views; saving writes
 `search.pinned_filters` only when the rules changed, and removes it when none
 are left.
 
+### Specialty filters
+
+Filters most searches do not need (With / Without Data, Contribution ID,
+Contributed On, a name's alternatives) can be kept out of the way at the
+sidebar's foot with `search.specialty_filters`: rules of the same shape and
+matching as `pinned_filters` (most specific rule wins, names are labels or
+keys, a name with no entry is skipped, the same loader checks):
+
+```yaml
+search:
+  specialty_filters:
+    - { filters: [With Data, Without Data, Contribution ID, Contributed On] }
+```
+
+- They close the list, in the order listed and whatever their counts (one with
+  no values shows disabled), in a "Specialty Filters" group that is collapsed
+  until its header is clicked, opened by itself while one of them is applied
+  (the header counts the applied ones), and opened on its matches while
+  "Find a filter" has text.
+- A filter that the matching `pinned_filters` rule also pins stays at the top.
+
+The Search Filters admin tab edits them under "Specialty filters at the foot",
+as the pinned ones, and writes `search.specialty_filters` only when changed.
+
 ## CLI
 
 ```sh
