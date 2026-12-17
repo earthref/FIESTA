@@ -1,8 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
+import { api } from "./api";
 import { BASE_PATH, BUILD_BASE, NODES, PORTAL, siteUrl } from "./base";
+import { useNodeConfig } from "./config";
+import { byContributions } from "./portal-order";
 import { showsPortalIdentity } from "./portal-paths";
+import type { LogoStyle } from "./types";
 
-/** EarthRef portal registry rendered in the fixed top portal bar. */
+/** EarthRef portal registry rendered in the fixed top portal bar: EarthRef.org
+ * first, the rest in its repository menu (usePortalEntries), with every node
+ * the API serves that is not listed here. */
 export interface Portal {
   label: string;
   url: string;
@@ -31,6 +38,10 @@ export const PORTALS: Portal[] = [
 
 /** The EarthRef.org entry: the FIESTA portal home stands in for it. */
 export const EARTHREF: Portal = PORTALS[0] as Portal;
+
+/** The FIESTA blue (the fireworks logo's, public/FIESTA.png): the portal
+ * bar's FIESTA entry. */
+export const FIESTA_BLUE = "#0467d3";
 
 /** Identity of the FIESTA portal home (base.ts PORTAL), in EarthRef.org green. */
 export const FIESTA_PORTAL = {
@@ -90,16 +101,13 @@ export function nodePageUrl(key: string, path: string): string | null {
 }
 
 /**
- * The URL a portal links to. EarthRef.org is the FIESTA portal home in the
- * multi-node layout. Off the production hosts (a local stack, the dev
+ * The URL a portal links to (EarthRef.org: always the production site; the
+ * FIESTA portal home is fiestaHomeUrl). Off the production hosts (a local stack, the dev
  * server), a node this deployment also serves -- listed in fiesta-env.js for
  * the multi-node layout, else the API's `deployment_nodes` -- links to its
  * instance next to this one; everything else keeps its production URL.
  */
 export function portalUrl(portal: Portal, deploymentNodes: string[] = []): string {
-  // Where this origin serves every node, EarthRef.org is the FIESTA portal home
-  // at the build base (base.ts PORTAL).
-  if (portal === EARTHREF && NODES.length) return BUILD_BASE;
   // References and Users are FIESTA pages at the portal wherever FIESTA serves
   // them; production keeps the legacy ones until the cutover.
   if (portal.path && !productionHosts.has(location.hostname)) {
@@ -111,12 +119,102 @@ export function portalUrl(portal: Portal, deploymentNodes: string[] = []): strin
   return served.includes(slug) ? `${siblingBase}${portal.label}/` : portal.url;
 }
 
-/** The portal the bar highlights: the References or Users page being shown,
- * else EarthRef.org on the portal home, else the node `nodeKey`. */
-export function isActivePortal(portal: Portal, pathname: string, nodeKey?: string): boolean {
-  const page = PORTALS.find(
+/**
+ * The FIESTA portal home the bar's FIESTA entry links to: the build base in
+ * the multi-node layout, the root of this origin with one build per node
+ * (dev.earthref.org/), else EarthRef.org (production until the cutover).
+ */
+export function fiestaHomeUrl(): string {
+  if (NODES.length) return BUILD_BASE;
+  return portalPageUrl("/") ?? EARTHREF.url;
+}
+
+/** The References or Users page being shown, if any. */
+function portalPage(pathname: string): Portal | undefined {
+  return PORTALS.find(
     (entry) => entry.path && (pathname === entry.path || pathname.startsWith(`${entry.path}/`)),
   );
+}
+
+/** The bar's FIESTA entry is highlighted: the portal's own pages (its home,
+ * Admin), not References or Users, which have entries of their own. */
+export function isFiestaActive(pathname: string): boolean {
+  return PORTAL && !portalPage(pathname);
+}
+
+/** The portal the bar highlights: the References or Users page being shown,
+ * else the node `nodeKey` (on the portal home, FIESTA: isFiestaActive). */
+export function isActivePortal(portal: Portal, pathname: string, nodeKey?: string): boolean {
+  const page = portalPage(pathname);
   if (page) return portal === page;
-  return PORTAL ? portal === EARTHREF : portal.label === nodeKey;
+  return !PORTAL && portal.label === nodeKey;
+}
+
+/** `/v2/portal/nodes` (routers/portal.py): a node the API serves a web app for. */
+export interface PortalNode {
+  slug: string;
+  key: string;
+  title: string;
+  color: string;
+  logo_svg: string | null;
+  logo_style: LogoStyle;
+  logo_label: string | null;
+  url: string;
+}
+
+/** `/v2/portal/stats` per node (routers/portal.py). */
+export interface NodeStatsOut {
+  contributions: number;
+  contributors: number;
+  /** Created or revised in the last six months, private workspace ones included. */
+  active: number;
+}
+
+/** A repository menu entry: a portal, with its node's tile and its public
+ * contribution count when it is a node the API serves. */
+export interface PortalEntry extends Portal {
+  node?: PortalNode;
+  contributions?: number;
+}
+
+/** Shared with the portal home's node cards (routes/portal-home.tsx). */
+export const portalStatsQuery = {
+  queryKey: ["portal", "stats"] as const,
+  queryFn: () => api<{ nodes: Record<string, NodeStatsOut> }>("/v2/portal/stats"),
+  staleTime: 60_000,
+};
+
+/**
+ * Every portal but EarthRef.org for the bar's repository menu: the PORTALS
+ * entries, then any node the API serves that PORTALS lacks, leaving out the
+ * nodes production does not serve a web app for (`hidden_nodes`), sorted by
+ * public contributions (most first) with the uncounted entries after them in
+ * that order (lib/portal-order.ts).
+ */
+export function usePortalEntries(): PortalEntry[] {
+  const { data: config } = useNodeConfig();
+  const nodes = useQuery({
+    queryKey: ["portal", "nodes"],
+    queryFn: () => api<{ nodes: PortalNode[] }>("/v2/portal/nodes"),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const stats = useQuery(portalStatsQuery);
+  const hidden = new Set(config?.hidden_nodes ?? []);
+  const served = nodes.data?.nodes ?? [];
+  const nodeOf = (label: string) =>
+    served.find((node) => node.key.toLowerCase() === label.toLowerCase());
+  const listed: PortalEntry[] = PORTALS.filter((portal) => portal !== EARTHREF).map((portal) => {
+    const node = nodeOf(portal.label);
+    return node ? { ...portal, color: node.color, node } : portal;
+  });
+  const extra: PortalEntry[] = served
+    .filter((node) => !PORTALS.some((portal) => portal.label.toLowerCase() === node.key.toLowerCase()))
+    .map((node) => ({ label: node.key, url: node.url, color: node.color, node }));
+  const entries = [...listed, ...extra]
+    .filter((entry) => !hidden.has(entry.label))
+    .map((entry) => {
+      const contributions = entry.node && stats.data?.nodes[entry.node.slug]?.contributions;
+      return contributions === undefined ? entry : { ...entry, contributions };
+    });
+  return byContributions(entries, (entry) => entry.contributions);
 }
