@@ -19,6 +19,7 @@ import {
   ExistsModal,
   FacetModal,
   type FacetSpec,
+  GeoFilterPanel,
   GeoModal,
   hasText,
   RangeModal,
@@ -36,7 +37,6 @@ import {
   usePlates,
   useProvinces,
 } from "../components/map/plates";
-import { SearchMap } from "../components/map/search-map";
 import { type QuickLaunchView, quickLaunchViews } from "../components/quick-launch";
 import {
   citationOf,
@@ -720,7 +720,8 @@ export function SearchPage(props: SearchPageProps) {
   };
   // The geospatial filter (the sidebar's Geospatial filter and its modal's
   // map) narrows every level with positions, and each level tab's count; it
-  // stays across level tabs. The Map tab shows it but does not edit it.
+  // stays across level tabs. The Map tab edits it too, with the modal's
+  // controls, each change applied at once (2026-12-15).
   const area = parseArea(search.area);
   const areaBbox = (entry: SearchLevel | undefined) =>
     area && entry?.geo ? areaToBbox(area) : undefined;
@@ -1554,6 +1555,7 @@ export function SearchPage(props: SearchPageProps) {
         ranges={queryRanges}
         filters={gridFilterList}
         has={queryHas}
+        scope={scope}
         area={isArea ? area : parseArea(bbox)}
         plates={isArea ? plates : undefined}
         color={config.color}
@@ -2068,7 +2070,9 @@ export function SearchPage(props: SearchPageProps) {
                   padding: "0 1em",
                 }}
               >
-                <SearchMap
+                <GeoFilterPanel
+                  live
+                  fill
                   level={level}
                   query={q}
                   ranges={queryRanges}
@@ -2078,6 +2082,9 @@ export function SearchPage(props: SearchPageProps) {
                   area={area}
                   plates={plates}
                   color={config.color}
+                  onChange={(nextArea, nextPlates) =>
+                    setSearch({ area: nextArea?.join(","), plates: nextPlates.join(",") })
+                  }
                   onSelect={(id) => openContribution(id, level.table)}
                 />
               </div>
