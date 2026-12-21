@@ -151,6 +151,15 @@ export function experimentAge(experiment: Experiment): ContributedAge | undefine
   );
 }
 
+/** The age an experiment's spectrum shows, whose steps it fills darker as
+ * the ones used in the calculation: its plateau, else its contributed age
+ * (experimentAge; an isochron or total-fusion age, when it has no plateau
+ * age). */
+export function spectrumAge(experiment: Experiment): ContributedAge | undefined {
+  const plateau = ageOf(experiment, "plateau");
+  return plateau?.age != null ? plateau : experimentAge(experiment);
+}
+
 /** Ages in different units on one axis: the factor to Ma (an unknown unit is
  * taken as Ma). */
 export function toMa(unit: string | null | undefined): number {

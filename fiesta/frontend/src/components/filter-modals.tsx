@@ -95,7 +95,7 @@ function Footer({
 }) {
   return (
     <>
-      <Button variant="ghost" className="mr-auto" onClick={onClear} disabled={clearDisabled}>
+      <Button variant="secondary" className="mr-auto" onClick={onClear} disabled={clearDisabled}>
         Clear
       </Button>
       <Button variant="secondary" onClick={onCancel}>

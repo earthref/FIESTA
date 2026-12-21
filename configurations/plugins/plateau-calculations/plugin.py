@@ -55,6 +55,12 @@ class ArgonOptions(PluginOptions):
             "under its preferred age"
         ),
     )
+    sample_levels: list[str] = Field(
+        default=[],
+        description=(
+            "Search levels whose result items show the sample's specimens' experiments' spectra"
+        ),
+    )
 
 
 # The ³⁹Ar release of a step, in order of preference. The first column that
@@ -138,15 +144,30 @@ def _sigma(row: dict, columns: tuple[str, ...] = EXPERIMENT_SIGMAS) -> float | N
     return next((v for c in columns if (v := to_float(row.get(c))) is not None), None)
 
 
+def dated(
+    row: dict, sigmas: tuple[str, ...] = EXPERIMENT_SIGMAS
+) -> tuple[float | None, float | None]:
+    """A row's age and σ, or none: an age of 0 ± 0 (or ± nothing), and any age
+    whose method says "No Age", is the placeholder that legacy imports write
+    for an age that was not determined (KArAr 21's "No Age" specimens and
+    their experiments' empty plateau and isochron rows)."""
+    age, sigma = to_float(row.get("age")), _sigma(row, sigmas)
+    method = str(row.get("age_calculation_method") or "").strip().lower()
+    if (age == 0 and not sigma) or method.startswith("no age"):
+        return None, None
+    return age, sigma
+
+
 def contributed_age(row: dict) -> dict:
     """One experiments row: an age as the contributor calculated it."""
     method = row.get("age_calculation_method")
+    age, sigma = dated(row)
     return {
         "method": method,
         "kind": age_kind(method),
         "preferred": is_true(row.get("age_is_preferred")),
-        "age": to_float(row.get("age")),
-        "age_sigma": _sigma(row),
+        "age": age,
+        "age_sigma": sigma,
         "age_unit": row.get("age_unit") or None,
         "mswd": to_float(row.get("age_mswd")),
         "n": _int(row.get("age_n")),
@@ -299,7 +320,7 @@ def build_argon(tables: dict[str, list[dict]]) -> dict:
     for name, rows in rows_by_specimen.items():
         # Legacy imports repeat a specimen once per age method; the first row
         # with an age is the preferred one.
-        row = next((r for r in rows if to_float(r.get("age")) is not None), rows[0])
+        row = next((r for r in rows if dated(r)[0] is not None), rows[0])
         listed = names(row.get("age_experiments"))
         if listed:
             members = [
@@ -307,14 +328,15 @@ def build_argon(tables: dict[str, list[dict]]) -> dict:
             ]
         else:
             members = [e["experiment"] for e in experiments if e["specimen"] == name]
+        age, sigma = dated(row, SPECIMEN_SIGMAS)
         specimens.append(
             {
                 "specimen": name,
                 "sample": row.get("sample") or None,
                 "material": row.get("material_name") or row.get("material_type") or None,
                 "method": row.get("age_calculation_method") or None,
-                "age": to_float(row.get("age")),
-                "age_sigma": _sigma(row, SPECIMEN_SIGMAS),
+                "age": age,
+                "age_sigma": sigma,
                 "age_unit": row.get("age_unit") or None,
                 "experiments": members,
                 # The irradiation, from whichever of its rows fills it.
@@ -339,14 +361,26 @@ def build_argon(tables: dict[str, list[dict]]) -> dict:
 
 
 def narrowed(data: dict, *, sample: str | None = None, ages_only: bool = False) -> dict:
-    """`build_argon`'s data with only `sample`'s specimens and sample, and
-    without the experiments when `ages_only` (the age_distribution tile)."""
+    """`build_argon`'s data with only `sample`'s specimens, their experiments
+    and the sample, and without the experiments when `ages_only` (the
+    age_distribution tile)."""
     if sample is None and not ages_only:
         return data
     keep = (lambda row: row["sample"] == sample) if sample is not None else (lambda row: True)
+    specimens = [s for s in data["specimens"] if keep(s)]
+    if ages_only:
+        experiments = []
+    elif sample is None:
+        experiments = data["experiments"]
+    else:
+        listed = {name for s in specimens for name in s["experiments"]}
+        own = {s["specimen"] for s in specimens}
+        experiments = [
+            e for e in data["experiments"] if e["experiment"] in listed or e["specimen"] in own
+        ]
     return {
-        "experiments": [] if ages_only else data["experiments"],
-        "specimens": [s for s in data["specimens"] if keep(s)],
+        "experiments": experiments,
+        "specimens": specimens,
         "samples": [s for s in data["samples"] if keep(s)],
     }
 
@@ -440,7 +474,11 @@ class PlateauPlugin(FiestaPlugin):
         levels = {lvl.name for lvl in node.search.levels}
         unknown = [
             lvl
-            for lvl in (*options.experiment_levels, *options.specimen_levels)
+            for lvl in (
+                *options.experiment_levels,
+                *options.specimen_levels,
+                *options.sample_levels,
+            )
             if lvl not in levels
         ]
         if unknown:
@@ -504,4 +542,5 @@ class PlateauPlugin(FiestaPlugin):
             "view": "age-spectrum",
             "experiment_levels": options.experiment_levels,
             "specimen_levels": options.specimen_levels,
+            "sample_levels": options.sample_levels,
         }

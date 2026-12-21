@@ -8,7 +8,7 @@ deployment: node
 node:
   key: KdD
   slug: kdd
-  title: GERM - Partition Coefficients Database (KdD)
+  title: GERM Partition Coefficients Database (KdD)
   subtitle: >-
     Geochemical Earth Reference Model (GERM) partition coefficients from both experimental and empirical data for all types of rocks, minerals, and elements.
   color: "#bb4b1c" # Semantic UI "orange" in the legacy app (KDD lib/configs/portals.js)
@@ -97,8 +97,15 @@ search:
   # or a plugin filter's label (the periodic table's `label` option, by
   # default Periodic Table of Elements);
   # one with no filter is skipped.
+  # Minerals and Rock Types are the kds table's data-model columns (the
+  # `text` filter's entries).
   pinned_filters:
-    - { filters: [Periodic Table of Elements, Publication Year, Author, Contributor] }
+    - { filters: [Periodic Table of Elements, Minerals, Rock Types, Author] }
+  # Specialty filters: kept at the foot of the sidebar, in this order, in a
+  # "Specialty Filters" group collapsed until opened (or one is applied); the
+  # same rules as pinned_filters.
+  specialty_filters:
+    - { filters: [With Data, Without Data, Contribution ID, Contributed On] }
 
 storage:
   bucket: kdd

@@ -33,9 +33,17 @@ import {
   experimentAge,
   hasIsochron,
   type Specimen,
+  spectrumAge,
   useArgon,
 } from "./argon-data";
-import { AgeSpectrum, Isochron, SpecimenSpectra, useSeriesColors } from "./argon-plots";
+import {
+  AgeSpectrum,
+  hasWidth,
+  Isochron,
+  SpecimenSpectra,
+  SpectraOverlay,
+  useSeriesColors,
+} from "./argon-plots";
 import { inUnit, type SummaryPlot, summaryPlots } from "./argon-summary";
 
 /** The tabs' keys (the `tab` search param); a tile opens one at its plot. */
@@ -107,21 +115,37 @@ function AgesTable({ experiment }: { experiment: Experiment }) {
   );
 }
 
+/** An age's name: its contributed method, else its kind. */
+const ageName = (age: ContributedAge) => age.method ?? KIND_LABEL[age.kind];
+
 /** What the spectrum shows and what it lacks, in words. */
 function spectrumNotes(experiment: Experiment): string[] {
   const notes: string[] = [];
   const plateau = ageOf(experiment, "plateau");
-  if (!plateau) notes.push("No plateau age contributed.");
-  else {
+  const shown = spectrumAge(experiment);
+  if (plateau?.age == null)
+    notes.push(
+      shown
+        ? `No plateau age contributed: the darker steps and the band are its ${ageName(shown)} age's.`
+        : "No plateau or other age contributed.",
+    );
+  if (shown) {
+    const whose = shown === plateau ? "the plateau's" : `the ${ageName(shown)} age's`;
     const names = new Set(experiment.steps.map((s) => s.measurement));
-    const missing = plateau.steps.filter((name) => !names.has(name)).length;
-    if (plateau.steps.length === 0) notes.push("The plateau's steps are not listed.");
+    const missing = shown.steps.filter((name) => !names.has(name)).length;
+    if (shown.steps.length === 0)
+      notes.push(`${whose[0].toUpperCase()}${whose.slice(1)} steps are not listed.`);
     else if (missing > 0)
       notes.push(
-        `${missing} of the plateau's ${plateau.steps.length} listed steps are not among this experiment's measurements.`,
+        `${missing} of ${whose} ${shown.steps.length} listed steps are not among this experiment's measurements.`,
       );
   }
   if (!experiment.ar39_source) notes.push("Step widths are equal: no ³⁹Ar amounts contributed.");
+  const empty = experiment.steps.filter((s) => !hasWidth(s)).length;
+  if (empty > 0)
+    notes.push(
+      `${empty} step${empty === 1 ? "" : "s"} released no ³⁹Ar and ${empty === 1 ? "has" : "have"} no width on the spectrum.`,
+    );
   if (experiment.steps_without_age > 0)
     notes.push(`${experiment.steps_without_age} steps have no contributed age and are left out.`);
   return notes;
@@ -184,13 +208,20 @@ function SpecimenLegend({ experiments }: { experiments: Experiment[] }) {
   return (
     <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-faint">
       {experiments.map((experiment, i) => {
-        const plateau = ageOf(experiment, "plateau");
+        const age = spectrumAge(experiment);
         return (
           <li key={experiment.experiment} className="flex items-center gap-1.5">
-            <span className="inline-block h-[2px] w-4" style={{ background: colors[i] }} />
+            {/* A step box: outlined in its hue, faintly filled. */}
+            <span
+              className="inline-block h-2.5 w-4 border-2"
+              style={{
+                borderColor: colors[i],
+                background: `color-mix(in srgb, ${colors[i]} 20%, transparent)`,
+              }}
+            />
             {experiment.experiment}
-            {plateau?.age != null &&
-              ` (plateau ${ageText(plateau.age, plateau.age_sigma, plateau.age_unit ?? experiment.age_unit)})`}
+            {age?.age != null &&
+              ` (${age.kind === "plateau" ? "plateau" : ageName(age)} ${ageText(age.age, age.age_sigma, age.age_unit ?? experiment.age_unit)})`}
           </li>
         );
       })}
@@ -378,12 +409,13 @@ function AgePlotGrid({
 /** An experiment drawn large: its spectrum and isochrons, what they lack,
  * and every age contributed for it. */
 function ExperimentDetail({ experiment, width }: { experiment: Experiment; width: number }) {
-  const plateau = ageOf(experiment, "plateau");
+  const plateau = spectrumAge(experiment);
   const notes = spectrumNotes(experiment);
   const plateauCaption = plateau
-    ? `Plateau: ${ageText(plateau.age, plateau.age_sigma, plateau.age_unit ?? experiment.age_unit)}` +
+    ? `${plateau.kind === "plateau" ? "Plateau" : ageName(plateau)}: ${ageText(plateau.age, plateau.age_sigma, plateau.age_unit ?? experiment.age_unit)}` +
       (plateau.mswd != null ? `, MSWD ${plateau.mswd.toFixed(2)}` : "") +
-      (plateau.plateau_width != null ? `, ${plateau.plateau_width.toFixed(1)}% ³⁹Ar` : "")
+      (plateau.plateau_width != null ? `, ${plateau.plateau_width.toFixed(1)}% ³⁹Ar` : "") +
+      "."
     : "";
   const spectrumWidth = Math.min(width, 640);
   const isochronWidth = Math.min(width, 320);
@@ -526,6 +558,71 @@ export function SpecimenThumbnail({
   );
 }
 
+/** A specimen's preferred age and how it was calculated, or that it has
+ * none: "No preferred age", not "Preferred age no age (No Age)" when the
+ * method itself says there is none. */
+function preferredAge(specimen: Specimen): string {
+  const method = specimen.method?.trim();
+  if (specimen.age == null)
+    return method && !/^no\b/i.test(method)
+      ? `No preferred age (calculation method: ${method})`
+      : "No preferred age";
+  return `Preferred age ${ageText(specimen.age, specimen.age_sigma, specimen.age_unit)}${method ? ` (${method})` : ""}`;
+}
+
+/** A sample's experiments: its specimens', in their order, each once. */
+export function sampleExperiments(data: ArgonData): Experiment[] {
+  const byName = new Map(data.experiments.map((e) => [e.experiment, e]));
+  return [...new Set(data.specimens.flatMap((s) => experimentsOf(s, byName)))];
+}
+
+/** A sample small (its search grid tile): its specimens' experiments'
+ * spectra, else (total fusions, no steps) their ages ranked, under its
+ * specimen's preferred age when it has one specimen. */
+export function SampleThumbnail({
+  sample,
+  specimens,
+  experiments,
+  width,
+  height,
+}: {
+  sample: string;
+  specimens: Specimen[];
+  experiments: Experiment[];
+  width: number;
+  height: number;
+}) {
+  const only = specimens.length === 1 ? specimens[0] : undefined;
+  const unit = only
+    ? specimenUnit(only, experiments)
+    : (experiments.map((e) => experimentAge(e)?.age_unit ?? e.age_unit).find(Boolean) ?? "Ma");
+  const reference = only ? specimenReference(only, unit) : undefined;
+  if (hasSteps(experiments))
+    return (
+      <SpectraOverlay
+        id={`sample-${sample}`}
+        label={`Age spectra of sample ${sample}`}
+        experiments={experiments}
+        reference={reference && { age: reference.age, sigma: reference.sigma ?? 0 }}
+        unit={unit}
+        width={width}
+        height={height}
+      />
+    );
+  const ages = experimentAges(experiments, unit);
+  if (ages.length === 0) return null;
+  return (
+    <RankedAges
+      items={ages}
+      unit={unit}
+      reference={reference}
+      width={width}
+      height={height}
+      label={`Ranked experiment ages of sample ${sample}`}
+    />
+  );
+}
+
 /** A specimen drawn large: its preferred age, its experiments' spectra under
  * it, their ages ranked and as an ideogram, and a link to each experiment's
  * own plots. */
@@ -549,10 +646,7 @@ function SpecimenDetail({
   const reference = specimenReference(specimen, unit);
   return (
     <>
-      <p className="mb-2 text-[13px]">
-        Preferred age {ageText(specimen.age, specimen.age_sigma, specimen.age_unit)}
-        {specimen.method && ` (${specimen.method})`}
-      </p>
+      <p className="mb-2 text-[13px]">{preferredAge(specimen)}</p>
       {experiments.length === 0 ? (
         <p className="text-[13px] text-ink-faint">No experiments are linked to this specimen.</p>
       ) : !drawn ? (
@@ -670,7 +764,7 @@ export function ExperimentAgePlots({ id, privateKey, plot, onPlot }: TabProps) {
       items={items}
       selected={plot}
       onSelect={onPlot}
-      legend="Age spectrum: each step's contributed age ± σ over the ³⁹Ar it released; the plateau's steps are filled, its age ± σ the band; under it, the steps' K/Ca, ⁴⁰Ar* and Cl/K · isochrons: 1σ error ellipses, hollow = steps not used · release curve: ³⁹Ar released against temperature"
+      legend="Age spectrum: each step a box of its contributed age ± σ over the ³⁹Ar it released, with a line at its age; the steps of the plateau (else of the experiment's contributed age) filled darker, its age ± σ the band; under it, the steps' K/Ca, ⁴⁰Ar* and Cl/K · isochrons: 1σ error ellipses, hollow = steps not used · release curve: ³⁹Ar released against temperature"
       filterLabel="Filter plots by experiment, specimen or sample"
       largeHeight={LARGE_HEIGHT.experiment}
       renderLarge={(item, width) => {
