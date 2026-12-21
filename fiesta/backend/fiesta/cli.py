@@ -54,11 +54,13 @@ def init(with_admin: bool = typer.Option(False, help="create an initial admin ac
         for node in nodes:
             migrate_node(node.node.slug)
             typer.echo(f"migrated schema {node.node.slug!r}")
-        try:
+        # apply_schema is not idempotent (it fails with a bare "Database
+        # error." on an existing schema), so apply it only once.
+        if lock_conn.execute("SELECT to_regclass('procrastinate_jobs')").fetchone()[0]:
+            typer.echo("procrastinate schema already applied")
+        else:
             _apply_procrastinate_schema()
             typer.echo("procrastinate schema applied")
-        except Exception as exc:  # already applied
-            typer.echo(f"procrastinate schema: {exc}")
 
     async def ensure() -> None:
         from fiesta.db.session import get_sessionmaker

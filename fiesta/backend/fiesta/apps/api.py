@@ -109,8 +109,11 @@ def create_app() -> FastAPI:
         with suppress(Exception):
             search = bool(await get_opensearch().ping())
         with suppress(Exception):
-            async with Storage.for_node(deployment.node_list[0]).client() as s3:
-                await s3.list_buckets()
+            # head_bucket, not list_buckets: production's IAM user is scoped
+            # to its one bucket and may not list the account's buckets.
+            node_storage = Storage.for_node(deployment.node_list[0])
+            async with node_storage.client() as s3:
+                await s3.head_bucket(Bucket=node_storage.bucket)
             storage = True
         return {
             "status": "ok" if database and search and storage else "degraded",
