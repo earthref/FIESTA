@@ -21,6 +21,8 @@ def test_registry_names():
         "pmag-lab-formats",
         "geomag-series",
         "field-models",
+        "earth-section",
+        "column-split",
     }
     for plugin in all_plugins().values():
         assert plugin.description

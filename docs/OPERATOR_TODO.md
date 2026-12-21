@@ -367,6 +367,14 @@ configurations/rd/README.md.
       contribution with the same ID.** RD is public in the web app since
       2026-12-08 (`publish.web: true` in `configurations/rd.yaml`, served on
       dev.earthref.org).
+- [ ] **Rebuild the RD search index on dev** once the "RD reservoir cross-section"
+      PR has deployed (`make fiesta ENV_FILE=.env.prod NODE=rd ARGS="rebuild --yes"`).
+      The Reservoir, Isotope and Ratio filters read columns derived at indexing
+      (`reservoir_path`, `isotope`, `ratio`); until the rebuild they count nothing.
+- [ ] **Anthony: check the reservoir placements** in `configurations/rd/reservoirs.json`
+      (the legacy hierarchy, plus 151 later reservoirs placed by name; see
+      configurations/plugins/earth-section/README.md) and which node each drawn region
+      stands for (`plugins.earth-section.regions` in `configurations/rd.yaml`).
 - [ ] **Name the `¿` values.** The legacy database lost two isotope names to `¿`
       (`¿` and `¿-Pb`, Pb isotope parameters such as µ or κ); someone who knows the
       source tables says which, and the sync maps them (configurations/rd/README.md).

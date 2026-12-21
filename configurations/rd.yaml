@@ -69,9 +69,13 @@ search:
     - { type: facet, field: author, label: Author }
     - { type: range, field: summary.contribution.timestamp, label: Contributed On, date: true }
     # The legacy GERMRD search form: reservoir, element / isotope, reference.
-    - { type: facet, field: reservoir, label: Reservoir }
+    # Reservoir is the earth-section plugin's cross-section (the hierarchy);
+    # this facet is the reservoirs by name. Elements are the periodic-table
+    # plugin's; isotope and ratio are the column-split plugin's derived columns.
+    - { type: facet, field: reservoir, label: Reservoir Name }
     - { type: facet, field: quantity, label: Quantity }
-    - { type: facet, field: element, label: Element / Isotope / Ratio }
+    - { type: facet, field: isotope, label: Isotope }
+    - { type: facet, field: ratio, label: Ratio }
     - { type: facet, field: unit, label: Unit }
     - { type: facet, field: computation, label: Computation }
     - { type: facet, field: citation, label: Reference }
@@ -83,9 +87,9 @@ search:
   # counts (one with no values shows disabled); the rest follow by count. A
   # rule's `levels` / `views` (empty = any) say where it applies; the most
   # specific matching rule wins. Names are sidebar labels as spelled above;
-  # one with no filter is skipped. The legacy GERMRD search form's order.
+  # one with no filter is skipped.
   pinned_filters:
-    - { filters: [Reservoir, Element / Isotope / Ratio, Quantity, Reference] }
+    - { filters: [Reservoir, Periodic Table, Isotope, Ratio, Author] }
 
 storage:
   bucket: rd
@@ -106,7 +110,7 @@ hierarchy:
 pages: []
 
 features:
-  plugins: [periodic-table]
+  plugins: [periodic-table, earth-section, column-split, kd-plots]
 
 plugins:
   # The legacy GERMRD home page's periodic-table browse; isotopes and ratios
@@ -114,6 +118,81 @@ plugins:
   periodic-table:
     table: values
     column: element
+    label: Periodic Table
+  # The Reservoir filter: the legacy reservoir hierarchy (the GERMRD "data
+  # model" page, rd/reservoirs.json) drawn as a cross-section of the Earth.
+  # A contribution sits in the tree by its legacy reservoir ID; each drawn
+  # region stands for a node of the tree (the region names are the plugin's).
+  earth-section:
+    hierarchy: reservoirs.json
+    key_column: germrd_reservoir_id
+    column: reservoir_path
+    label: Reservoir
+    regions:
+      stratosphere: Earth > Atmosphere
+      troposphere: Earth > Atmosphere
+      precipitation: Earth > Hydrosphere > Precipitation
+      glaciers: Earth > Hydrosphere > Cryosphere
+      lakes: Earth > Hydrosphere > Lakes
+      rivers: Earth > Hydrosphere > Rivers
+      aquifers: Earth > Hydrosphere > Aquifers
+      surface_water: Earth > Hydrosphere > Seawater > Surface water
+      deep_water: Earth > Hydrosphere > Seawater > Deep water
+      hydrothermal_vents: Earth > Hydrosphere > Seawater > Hydrothermal Vents
+      marine_biosphere: Earth > Biosphere > Marine
+      continental_biosphere: Earth > Biosphere > Continental
+      upper_crust: Earth > Solid Earth > Silicate Earth > Continental Crust > Upper Crust
+      middle_crust: Earth > Solid Earth > Silicate Earth > Continental Crust > Middle Crust
+      lower_crust: Earth > Solid Earth > Silicate Earth > Continental Crust > Lower Crust
+      continental_arc: Earth > Solid Earth > Silicate Earth > Continental Crust > Arcs
+      marine_sediments: Earth > Solid Earth > Silicate Earth > Oceanic Crust > Marine Sediments
+      oceanic_crust: Earth > Solid Earth > Silicate Earth > Oceanic Crust
+      mid_ocean_ridge: Earth > Solid Earth > Silicate Earth > Oceanic Crust > Mafic Crust > Fresh MORB
+      ocean_island: Earth > Solid Earth > Silicate Earth > Oceanic Crust > OIB
+      subducted_sediment: Earth > Solid Earth > Silicate Earth > Oceanic Crust > Marine Sediments > Subducted Sediment
+      subducted_crust: Earth > Solid Earth > Silicate Earth > Oceanic Crust > Mafic Crust > Subducted Igneous Crust
+      upper_mantle: Earth > Solid Earth > Silicate Earth > Mantle
+      lower_mantle: Earth > Solid Earth > Silicate Earth > Mantle
+      mantle_plume: Earth > Solid Earth > Silicate Earth > Mantle > Enriched Mantle
+      outer_core: Earth > Solid Earth > Core
+      inner_core: Earth > Solid Earth > Core
+    shortcuts:
+      - Earth
+      - Earth > Solid Earth > Silicate Earth > Igneous Rocks
+      - Moon
+      - Solar System > Planets
+      - Solar System > Meteorites
+      - Solar System
+  # Isotope and Ratio filters: the element column's isotopes and ratios
+  # (the quantity column, derived by the data source, says which).
+  column-split:
+    table: values
+    column: element
+    by: quantity
+    split: { isotope: Isotope, ratio: Ratio }
+  # Plots of every value, as KdD's Kd plots: concentrations in ppm, as
+  # spider diagrams (optionally normalized to CI chondrite or the primitive
+  # mantle, from RD's own reservoirs) and by element, one line per reservoir
+  # and reference.
+  kd-plots:
+    table: values
+    levels: [Values]
+    element: element
+    kd: value
+    kd_sigma: sd
+    kd_low: low
+    kd_high: high
+    pattern_columns: [reservoir, citation]
+    label: Plots
+    quantity: Concentration
+    views: [spider, distribution]
+    unity_line: false
+    where: { quantity: Element }
+    unit: unit
+    to_unit: ppm
+    normalizations:
+      - { label: CI chondrite (McDonough & Sun 1995), contribution: "49", where: { citation: McDonough & Sun 1995 } }
+      - { label: Primitive mantle (McDonough & Sun 1995), contribution: "30", where: { citation: McDonough & Sun 1995 } }
 
 # The API serves it (so its data source can sync it) and the SPA and portal
 # bar list it (web: false would hide it outside a local stack).
