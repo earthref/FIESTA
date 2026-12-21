@@ -25,9 +25,10 @@ search:
     geographic: [continent_ocean, country, region, village_city, location, location_type, location_alternatives]
   # `columns` are each level's Summaries tiles (fiesta.search.grid). KArAr
   # has no paleointensity or citation columns, the age-spectrum plot draws
-  # only specimens and experiments, and a sample's geology (sample-tiles
-  # options below) is not passed down to its specimens; each level shows its
-  # own irradiation, experiment or step columns instead (2026-11-13).
+  # samples (their specimens' experiments), specimens and experiments, and a
+  # sample's geology (sample-tiles options below) is not passed down to its
+  # specimens; each level shows its own irradiation, experiment or step
+  # columns instead (2026-11-13; samples' plots 2026-12-15).
   levels:
     - name: Contributions
       table: contribution
@@ -54,6 +55,7 @@ search:
       columns:
         - { cell: record }
         - { cell: map }
+        - { cell: plot }
         - { cell: geo }
         - { cell: geology }
         - { cell: age_distribution }
@@ -227,6 +229,8 @@ plugins:
     # no constants to set.
     experiment_levels: [Experiments]
     specimen_levels: [Specimens]
+    # A sample's Plot tile: its specimens' experiments' spectra.
+    sample_levels: [Samples]
   # The Geology tile on KArAr's sample columns (the defaults are MagIC's).
   sample-tiles:
     geologic_class_columns: [material_classification]
