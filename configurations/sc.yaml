@@ -156,6 +156,16 @@ pages: []
 
 features:
   plugins: [sample-tiles]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to the Seamount Catalog
+        html: >-
+          The <b>Seamount Catalog</b> of the Seamount Biogeosciences Network archives seamount
+          morphology: for each seamount its location, plate and setting, size and shape, the
+          contour-by-contour measurements behind them, the bathymetric maps and grids they come
+          from, and the literature on it. Use the <b>Search Interface</b> to map seamounts by
+          region and download their data.
 
 # The API and the web app at /SC/ are both served (web: false would keep the
 # node out of the SPA and the portal bar outside a local stack).

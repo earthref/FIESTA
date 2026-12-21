@@ -371,7 +371,9 @@ or `href` for an external URL) and `features.home.news` the news items
 (title, HTML body, optional image and link). Images and other files a node's
 YAML refers to live in `configurations/<slug>/assets/` and are served at
 `/v2/{node}/config/assets/<path>`. A node with no `resources` gets a default set
-(data model, vocabularies, method codes, API, help).
+(data model, vocabularies, method codes, API, help). A node with no `news` shows a default
+welcome item from its title and subtitle; give a new node its own welcome item
+(what the repository holds) as its first `news` entry.
 
 Node-specific features (MagIC poles, CDR depth plots, KArAr age plateaus)
 are **plugins** activated per node via `features.plugins`, with per-node

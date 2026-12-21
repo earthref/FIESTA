@@ -162,7 +162,7 @@ function imageUrl(image: string, base: string): string {
 }
 
 /** Legacy home_news.jsx: `h3` with a `ui mini image floated left` (35px), then
- * a justified paragraph (the title stays left-aligned); items separated by `ui divider`s. The HTML is
+ * a paragraph (justified in legacy, left-aligned in the news column since 2026-12-15); items separated by `ui divider`s. The HTML is
  * admin-authored (node YAML), so it is sanitized on render. */
 export function NewsItem({
   item,
@@ -247,13 +247,13 @@ export function homeNews(config: NodeConfig): HomeNews[] {
  * from 1024px a narrow column (15%, about 60% of legacy's four of sixteen)
  * flush with the page's right edge, on the node's soft tint from the top of
  * the page body to the footer; stacked below the main column on narrower
- * screens. Justified like legacy.
+ * screens. Left-aligned, and long words (an email address) wrap: legacy's
+ * justified text left wide gaps in a column this narrow.
  */
 export function NewsColumn({ children }: { children: ReactNode }) {
   return (
     <aside
-      className="mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] lg:mt-0 lg:w-[15%] lg:min-w-[13rem] lg:shrink-0 lg:pt-[1rem]"
-      style={{ textAlign: "justify" }}
+      className="mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] [overflow-wrap:anywhere] lg:mt-0 lg:w-[15%] lg:min-w-[13rem] lg:shrink-0 lg:pt-[1rem]"
       aria-label="News"
     >
       {children}

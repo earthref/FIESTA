@@ -123,6 +123,16 @@ pages: []
 
 features:
   plugins: [sample-tiles, periodic-table, kd-plots]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to KdD
+        html: >-
+          The <b>Partition Coefficients Database</b> of the Geochemical Earth Reference Model
+          (GERM) collects mineral/melt and other partition coefficients (Kd) from experimental and
+          empirical studies, for all types of rocks, minerals and elements. Use the <b>Search
+          Interface</b> and its periodic table to find the coefficients for an element, plot them
+          and download them.
 
 # Plugin options (docs/plugins.md); the element column the periodic table counts.
 plugins:

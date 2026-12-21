@@ -41,12 +41,7 @@ export function NodeHeader() {
     style?: CSSProperties,
   ) =>
     portal && !PORTAL ? (
-      <a
-        href={fiestaHomeUrl()}
-        aria-label={label}
-        className={className}
-        style={style}
-      >
+      <a href={fiestaHomeUrl()} aria-label={label} className={className} style={style}>
         {children}
       </a>
     ) : (

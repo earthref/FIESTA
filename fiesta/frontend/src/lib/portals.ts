@@ -208,7 +208,9 @@ export function usePortalEntries(): PortalEntry[] {
     return node ? { ...portal, color: node.color, node } : portal;
   });
   const extra: PortalEntry[] = served
-    .filter((node) => !PORTALS.some((portal) => portal.label.toLowerCase() === node.key.toLowerCase()))
+    .filter(
+      (node) => !PORTALS.some((portal) => portal.label.toLowerCase() === node.key.toLowerCase()),
+    )
     .map((node) => ({ label: node.key, url: node.url, color: node.color, node }));
   const entries = [...listed, ...extra]
     .filter((entry) => !hidden.has(entry.label))

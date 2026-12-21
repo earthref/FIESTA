@@ -250,6 +250,16 @@ plugins:
 
 features:
   plugins: [depth-plot, sample-tiles]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to the CDR
+        html: >-
+          The <b>Core Data Repository</b> archives the multi-sensor track data and other
+          measurements made down geological drilling cores: the cores, their sections and every
+          measurement along them, each contribution with a citable DOI. Use the <b>Search
+          Interface</b> to find cores by cruise, location or measurement, plot them by depth, and
+          download the data.
 
 # Legacy Meteor sources, read only by `fiesta legacy-inventory` (Phase M5/M6).
 # CDR never had S3 buckets; every contribution is exported from the indexed tables.
