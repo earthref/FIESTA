@@ -126,7 +126,12 @@ function NameSearchModal({
       title={label}
       footer={
         <>
-          <Button variant="ghost" className="mr-auto" onClick={() => setText("")} disabled={!text}>
+          <Button
+            variant="secondary"
+            className="mr-auto"
+            onClick={() => setText("")}
+            disabled={!text}
+          >
             Clear
           </Button>
           <Button variant="secondary" onClick={onClose}>
@@ -272,7 +277,7 @@ function RadiusModal({
       footer={
         <>
           <Button
-            variant="ghost"
+            variant="secondary"
             className="mr-auto"
             onClick={() => {
               setLat("");

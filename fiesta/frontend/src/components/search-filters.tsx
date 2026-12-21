@@ -198,6 +198,49 @@ export function FilterEntry({
 }
 
 /**
+ * A collapsible group of sidebar filters (the node's specialty filters,
+ * YAML `search.specialty_filters`, at the sidebar's foot): its name, which
+ * opens and closes it, and how many of its filters have values applied.
+ */
+export function FilterGroup({
+  label,
+  open,
+  applied,
+  onToggle,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  applied: number;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="text-[13px]">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer items-center gap-1 text-left text-ink-muted hover:text-node-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-node"
+        style={{ padding: "0.6em 1em", borderBottom: "1px solid var(--er-edge)" }}
+      >
+        <span aria-hidden="true" className={cx("transition-transform", open && "rotate-90")}>
+          <Icon name="caret-right" size="small" />
+        </span>
+        <span className="grow whitespace-normal font-bold">{label}</span>
+        {applied > 0 && (
+          <span className="shrink-0 rounded-full bg-node px-[0.55em] text-[11px] font-bold leading-[1.6] text-white">
+            {applied}
+            <span className="sr-only"> applied</span>
+          </span>
+        )}
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+/**
  * A filter whose few choices fit the sidebar itself, so it opens no modal:
  * its name over a compact checkbox per choice. At most one is checked
  * (checking one unchecks the others; unchecking it clears the filter).

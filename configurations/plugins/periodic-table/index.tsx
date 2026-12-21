@@ -235,7 +235,7 @@ function PeriodicTableModal({
       footer={
         <>
           <Button
-            variant="ghost"
+            variant="secondary"
             className="mr-auto"
             onClick={() => setDraft(new Set())}
             disabled={draft.size === 0}
