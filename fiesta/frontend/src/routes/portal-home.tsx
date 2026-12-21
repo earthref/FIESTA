@@ -9,20 +9,23 @@ import { PageSpinner } from "../components/ui/spinner";
 import { api } from "../lib/api";
 import { apiUrl, NODES, nodeSiteUrl } from "../lib/base";
 import { inkColor, NodeConfigScope, nodeColorVars } from "../lib/config";
+import { type NodeStatsOut, portalStatsQuery } from "../lib/portals";
 import type { NodeConfig, SearchPage, SearchResult } from "../lib/types";
 import { getPath } from "../lib/utils";
-import { DividerHeader, NewsItem, Rule, threeCard, threeCardClass, threeCards } from "./home";
+import {
+  DividerHeader,
+  homeGrid,
+  homeMain,
+  NewsColumn,
+  NewsItem,
+  Rule,
+  threeCard,
+  threeCardClass,
+  threeCards,
+} from "./home";
 
 /** Recent contributions listed across every node. */
 const RECENT = 7;
-
-/** `/v2/portal/stats` per node (routers/portal.py). */
-interface NodeStatsOut {
-  contributions: number;
-  contributors: number;
-  /** Created or revised in the last six months, private workspace ones included. */
-  active: number;
-}
 
 /** "Magnetics Information Consortium (MagIC)" → "Magnetics Information
  * Consortium": the card's title already names the node. */
@@ -116,11 +119,7 @@ export function PortalHomePage() {
       staleTime: Number.POSITIVE_INFINITY,
     })),
   });
-  const stats = useQuery({
-    queryKey: ["portal", "stats"],
-    queryFn: () => api<{ nodes: Record<string, NodeStatsOut> }>("/v2/portal/stats"),
-    staleTime: 60_000,
-  });
+  const stats = useQuery(portalStatsQuery);
   const recents = useQueries({
     queries: NODES.map((slug) => ({
       queryKey: ["portal", slug, "recent", RECENT],
@@ -148,15 +147,17 @@ export function PortalHomePage() {
   const recentPending = recents.some((query) => query.isPending);
   const recentError = recents.find((query) => query.error)?.error;
 
+  // The nodes' own news: the default welcome of a node without any (homeNews)
+  // is its home's, not the portal's.
   const news = nodes.flatMap(({ config }) =>
     (config.features.home?.news ?? []).map((item) => ({ config, item })),
   );
 
   return (
-    /* The node home's `ui grid divided` (routes/home.tsx). */
-    <div className="-mx-[1rem] lg:-my-[1rem]">
-      <div className="flex flex-col py-[1rem] lg:flex-row">
-        <div className="min-w-0 lg:w-3/4" style={{ padding: "0 1rem" }}>
+    /* The node home's grid and news column (routes/home.tsx). */
+    <div className="lg:-mt-[1rem]">
+      <div className={homeGrid}>
+        <div className={homeMain} style={{ padding: "1rem" }}>
           {configError && <ErrorMessage error={configError} />}
           <div className="flex flex-wrap" style={threeCards}>
             {nodes.map(({ config }) => (
@@ -211,11 +212,7 @@ export function PortalHomePage() {
         </div>
 
         {/* News column: every node's news, each under its node's key */}
-        <aside
-          className="mt-[1rem] lg:mt-0 lg:w-1/4 lg:shadow-[-1px_0_0_0_rgba(34,36,38,0.15)]"
-          style={{ padding: "0 1rem", textAlign: "justify" }}
-          aria-label="News"
-        >
+        <NewsColumn>
           <DividerHeader columnTop>News</DividerHeader>
           {news.length === 0 && <p style={{ margin: "1em 0" }}>No news yet.</p>}
           {news.map(({ config, item }, index) => (
@@ -241,7 +238,7 @@ export function PortalHomePage() {
               />
             </div>
           ))}
-        </aside>
+        </NewsColumn>
       </div>
     </div>
   );

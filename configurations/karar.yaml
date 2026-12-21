@@ -244,6 +244,16 @@ plugins:
 
 features:
   plugins: [plateau-calculations, sample-tiles]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to KArAr
+        html: >-
+          The <b>K/Ar and <sup>40</sup>Ar/<sup>39</sup>Ar Data Repository</b> archives
+          geochronology results: the samples and specimens dated, the experiments run on them and
+          their step measurements, with ages recalculated against community-agreed standards and
+          decay constants. Use the <b>Search Interface</b> to map and filter the ages, view the
+          age plateau calculations and download the data.
 
 # Legacy Meteor sources, read only by `fiesta legacy-inventory` (Phase M5/M6).
 # The public archive bucket comes first; `karar-contributions` is the latest-only

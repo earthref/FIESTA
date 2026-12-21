@@ -120,6 +120,16 @@ pages: []
 
 features:
   plugins: [geomag-series, field-models]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to GEOMAGIA
+        html: >-
+          <b>GEOMAGIA50</b> is the database of archeomagnetic and volcanic paleomagnetic
+          directions and intensities of the past 50,000 years, compiled from the published
+          literature. Its curators keep the catalogue and FIESTA mirrors it: one contribution per
+          publication, with a record per site. Use the <b>Search Interface</b> to map the records,
+          plot them through time and download them.
 
 plugins:
   # The Sites level's Plots sub-tab (the GEOMAGIA site's search plots) and its

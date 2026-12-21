@@ -6,6 +6,8 @@
                             contribution cites and how many cite it on each node
     /v2/portal/stats        per node: public contributions, their contributors,
                             and how many contributions (private too) are active
+    /v2/portal/nodes        every web node's identity (key, color, tile), for
+                            the portal bar's repository menu
 
 Public data only: a contribution counts once it is activated, the latest
 version, and not deleted -- what public search shows. The one exception is
@@ -271,6 +273,32 @@ async def node_stats() -> dict:
     (a count only). Imported revisions keep the source's timestamps, so a
     legacy sync does not make a node's whole history active."""
     return {"nodes": await _cached("stats", _stats)}
+
+
+@router.get("/nodes")
+async def list_nodes() -> dict:
+    """`{nodes: [{slug, key, title, color, logo_svg, logo_style, logo_label,
+    url}]}`: the nodes this deployment serves a web app for, in fiesta.yaml
+    order, with what the portal bar's repository menu draws for each (its tile)
+    and where its pages are public (`<site_url>/<Key>/`). Configuration only;
+    the menu's contribution counts are /portal/stats'."""
+    deployment = get_deployment()
+    return {
+        "nodes": [
+            {
+                "slug": n.node.slug,
+                "key": n.node.key,
+                "title": n.node.title,
+                "color": n.node.color,
+                "logo_svg": n.logo_svg(),
+                "logo_style": n.node.logo_style,
+                "logo_label": n.node.logo_label,
+                "url": f"{deployment.site_url}/{n.node.key}/",
+            }
+            for n in deployment.node_list
+            if n.serves_web
+        ]
+    }
 
 
 @router.get("/references/{doi:path}")
