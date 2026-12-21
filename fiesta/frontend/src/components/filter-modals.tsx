@@ -17,16 +17,18 @@
 // while values are picked and the search runs once.
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { useNodeConfig } from "../lib/config";
 import { dataModelQuery, unwrapModel } from "../lib/data-model";
 import { plotColors } from "../lib/plot-colors";
+import { boundText, storedBound } from "../lib/range-bounds";
 import { type TimescaleUnit, unitSpan } from "../lib/timescale";
 import type {
   DataModel,
   DataModelColumn,
   FacetBucket,
+  FilterCounts,
   HasColumns,
   SearchFilter,
   SearchHistogram,
@@ -485,10 +487,12 @@ export function RangeModal({
   const date = !!filter.date;
   // The draft holds what the boxes type (a date's epoch ms, its box shows the day).
   const shown = (v: string | undefined) =>
-    v ? (date ? String(Number(v)) : formatValue(Number(v) / scale)) : "";
+    v ? (date ? String(Number(v)) : boundText(v, scale)) : "";
   const initial = { gte: shown(stored?.gte), lte: shown(stored?.lte) };
   const [draft, setDraft] = useState(initial);
-  const [log, setLog] = useState(false);
+  // Ages span 0.5 years to 4.5 Ga: linear bins put nearly every record in the
+  // first bin, so an age filter opens in log bins.
+  const [log, setLog] = useState(!!filter.timescale);
   // undefined: Auto, as many as the values call for.
   const [bins, setBins] = useState<number>();
 
@@ -514,16 +518,35 @@ export function RangeModal({
     () => bars.map((bar) => !anySelection || within(bar, lo, hi)),
     [bars, anySelection, lo, hi],
   );
-  // A record counts in every bin it has a value (or an interval) in, so the
-  // bins' sum is at most the records with a value.
-  const selectedCount = Math.min(
-    bars.reduce((n, bar, i) => n + (flags[i] ? bar.count : 0), 0),
-    data?.counted ?? Number.POSITIVE_INFINITY,
-  );
   const valid =
     (draft.gte === "" || Number.isFinite(lo)) &&
     (draft.lte === "" || Number.isFinite(hi)) &&
     (!anySelection || lo <= hi);
+  const entryFor = (gte: string, lte: string) => {
+    const store = (v: string) => (v === "" ? "" : storedBound(v, scale));
+    return `${field}:${store(gte)}:${store(lte)}`;
+  };
+  // The records the draft matches, counted by the search itself (debounced
+  // while typing): a record counts in every bin its values or its interval
+  // reach, so the selected bins' sum is no count (an Age of 0 – 1 Ma summed
+  // to every record with an age, four times those matching).
+  const entry = anySelection && valid ? entryFor(draft.gte, draft.lte) : null;
+  const [countedEntry, setCountedEntry] = useState(entry);
+  useEffect(() => {
+    const timer = setTimeout(() => setCountedEntry(entry), 300);
+    return () => clearTimeout(timer);
+  }, [entry]);
+  const countParams = paramsFor(countedEntry ? [...others, countedEntry] : others);
+  const matching = useQuery({
+    queryKey: ["filter-modal-count", table, field, countParams],
+    queryFn: () =>
+      api<FilterCounts>(`/search/${table}/filters`, {
+        params: { ...countParams, size: undefined, count: [`range:${field}`] },
+      }),
+    enabled: countedEntry !== null,
+    staleTime: 60_000,
+  });
+  const matchCount = entry !== null && entry === countedEntry ? matching.data?.total : undefined;
 
   // A brushed band or a clicked bar selects whole bins.
   const selectBins = useCallback(
@@ -546,6 +569,8 @@ export function RangeModal({
   );
 
   const xLog = !!data?.log;
+  // Log bins asked for, unless no value is above zero (the API bins linearly).
+  const binLog = log && data?.positive_min !== null;
   // The x range the chart shows (zoomed or not), for the timescale under it.
   const [xWindow, setXWindow] = useState<[number, number]>();
   const onXWindow = useCallback(
@@ -620,10 +645,7 @@ export function RangeModal({
 
   const changed = draft.gte !== initial.gte || draft.lte !== initial.lte;
   const apply = () => {
-    const store = (v: string) => (v === "" ? "" : String(Number(v) * scale));
-    onApply(
-      anySelection ? [...others, `${field}:${store(draft.gte)}:${store(draft.lte)}`] : others,
-    );
+    onApply(anySelection ? [...others, entryFor(draft.gte, draft.lte)] : others);
   };
   const rangeInput = (which: "gte" | "lte", placeholder: string) =>
     date ? (
@@ -680,13 +702,13 @@ export function RangeModal({
                 <button
                   key={name}
                   type="button"
-                  aria-pressed={log === value}
+                  aria-pressed={binLog === value}
                   disabled={value && data !== undefined && data.positive_min === null}
                   title={value ? "Bins equal in log10 (values above zero)" : "Bins of equal width"}
                   onClick={() => setLog(value)}
                   className={cx(
                     "cursor-pointer px-2.5 py-1 disabled:cursor-default disabled:opacity-45",
-                    log === value ? "bg-node font-bold text-white" : "bg-surface hover:bg-panel",
+                    binLog === value ? "bg-node font-bold text-white" : "bg-surface hover:bg-panel",
                   )}
                 >
                   {name}
@@ -776,9 +798,9 @@ export function RangeModal({
               />
             </>
           )}
-          {anySelection && valid && selectedCount > 0 && (
+          {matchCount !== undefined && (
             <span className="ml-auto text-ink-muted">
-              ≈ {selectedCount.toLocaleString()} records in the selected bins
+              {matchCount.toLocaleString()} {matchCount === 1 ? "record matches" : "records match"}
             </span>
           )}
           {!valid && (

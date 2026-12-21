@@ -394,6 +394,9 @@ configurations/rd/README.md.
   the rebuild, docs indexed before the deploy keep the old intervals (the Age filter
   can match a KArAr contribution by a stray step age, and histograms reach below zero).
   Production needs the same rebuild at cutover. Claude needs nothing after this.
+  Status 2026-12-15: MagIC is done (the 2026-11-19 rebuild); KArAr is still open. Its dev
+  docs (indexed 2026-10-21) have no `summary._interval` at all, so on dev KArAr's Age
+  filter shows "No values for this search" and any Age range matches nothing.
 
 ## 2026-11-18 — Pole A95 filter on the locations' column
 
