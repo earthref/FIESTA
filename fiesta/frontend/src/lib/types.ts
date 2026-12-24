@@ -208,6 +208,10 @@ export interface NodeConfig {
   /** Filters kept at the top of the search sidebar per level and view (node
    * YAML `search.pinned_filters`; lib/pinned-filters.ts). */
   pinned_filters?: PinnedFilters[];
+  /** Filters kept at the foot of the search sidebar, in a "Specialty Filters"
+   * group collapsed by default, per level and view (node YAML
+   * `search.specialty_filters`; the same rules as `pinned_filters`). */
+  specialty_filters?: PinnedFilters[];
   /** Keys of every node the API serves; the portal bar links them to their
    * instances next to this one off the production hosts (lib/portals.ts). */
   deployment_nodes?: string[];

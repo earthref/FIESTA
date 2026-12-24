@@ -209,7 +209,9 @@ def test_narrowed_to_a_sample_and_to_the_ages():
     one = narrowed(data, sample="S2", ages_only=True)
     assert [s["specimen"] for s in one["specimens"]] == ["M2"]
     assert [s["sample"] for s in one["samples"]] == ["S2"]
+    # A sample keeps its specimens' experiments (the Samples level's plot tile).
     assert narrowed(data, sample="S1")["experiments"] == data["experiments"]
+    assert narrowed(data, sample="S2")["experiments"] == []
 
 
 def test_specimen_ages_take_the_internal_sigma():
@@ -219,3 +221,43 @@ def test_specimen_ages_take_the_internal_sigma():
     assert specimen["age_sigma"] == 0.2
     (specimen,) = build_argon({"specimens": [row]})["specimens"]
     assert specimen["age_sigma"] == 0.5
+
+
+def test_no_age_placeholders_are_no_age():
+    # KArAr 21: "No Age" specimens carry 0 ± 0, as do their experiments'
+    # plateau and isochron rows; a real age keeps its value.
+    data = build_argon(
+        {
+            "experiments": [
+                {
+                    "experiment": "E1",
+                    "age_calculation_method": "Age Plateau",
+                    "age": "0",
+                    "age_sigma_analytical": "0",
+                },
+                {
+                    "experiment": "E1",
+                    "age_calculation_method": "Total Fusion",
+                    "age": "88.18",
+                    "age_sigma_analytical": "0.52",
+                },
+            ],
+            "specimens": [
+                {
+                    "specimen": "M1",
+                    "age": "0",
+                    "age_sigma_internal": "0",
+                    "age_calculation_method": "No Age",
+                    "age_experiments": "E1",
+                },
+                {"specimen": "M2", "age": "12", "age_calculation_method": "No Age"},
+            ],
+        }
+    )
+    plateau, fusion = data["experiments"][0]["ages"]
+    assert (plateau["age"], plateau["age_sigma"]) == (None, None)
+    assert (fusion["age"], fusion["age_sigma"]) == (88.18, 0.52)
+    assert [(s["age"], s["method"]) for s in data["specimens"]] == [
+        (None, "No Age"),
+        (None, "No Age"),
+    ]

@@ -137,6 +137,16 @@ pages: []
 
 features:
   plugins: [sample-tiles]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to ERDA
+        html: >-
+          The <b>EarthRef.org Digital Archive</b> keeps any type of digital object associated with
+          the Earth sciences: data tables, diagrams, reports, maps, posters, presentations, videos
+          and lesson plans, including unpublished material. Each object is described by what it
+          is, who it is for, where and when it applies and who owns it. Use the <b>Search
+          Interface</b> to find and download them.
 
 # Legacy import (`fiesta legacy-inventory erda --out …`): the Perl CGI archive
 # has no reachable er_* tables or index, so its public record pages are crawled.

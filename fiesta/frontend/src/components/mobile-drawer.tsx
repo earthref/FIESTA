@@ -1,8 +1,18 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { inkColor, useNodeConfig } from "../lib/config";
-import { isActivePortal, PORTALS, portalUrl, usePortalIdentity } from "../lib/portals";
+import {
+  EARTHREF,
+  FIESTA_BLUE,
+  FIESTA_PORTAL,
+  fiestaHomeUrl,
+  isActivePortal,
+  isFiestaActive,
+  usePortalEntries,
+  usePortalIdentity,
+} from "../lib/portals";
 import { type NodeMenuItem, nodeMenuItems } from "./node-menu";
+import { PortalEntryLink } from "./portal-select";
 import { Icon } from "./ui/icon";
 
 interface MobileDrawerProps {
@@ -21,8 +31,9 @@ export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProp
   // highlight EarthRef.org or the page.
   const portal = usePortalIdentity();
   const config = portal ? undefined : nodeConfig;
-  // Nodes whose web app production does not serve are left out (node YAML `publish.web`).
-  const portals = PORTALS.filter((portal) => !nodeConfig?.hidden_nodes?.includes(portal.label));
+  // As the wide bar: EarthRef.org, FIESTA, then the repository menu's entries
+  // (hidden nodes left out, most public contributions first).
+  const entries = usePortalEntries();
   const { left, right } = config ? nodeMenuItems(config) : { left: [], right: [] };
   const menuItems = [...left, ...right];
 
@@ -42,6 +53,9 @@ export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProp
   }, [open, onClose, returnFocusRef]);
 
   if (!open) return null;
+
+  const portalClass =
+    "rounded-sm px-3 py-1.5 text-sm hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node";
 
   const menuLink = (item: NodeMenuItem) => {
     const className =
@@ -104,32 +118,49 @@ export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProp
           </button>
         </div>
 
-        {/* All EarthRef portal links (brand colors, active bold) */}
+        {/* EarthRef.org and FIESTA, then every repository with its icon and
+            contribution count, as the wide bar's menu orders them (active bold) */}
         <nav aria-label="EarthRef portals" className="flex flex-col p-2">
-          {portals.map((portal) => {
-            const active = isActivePortal(portal, pathname, config?.key);
-            const className =
-              "rounded-sm px-3 py-1.5 text-sm hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node";
-            const style = { color: inkColor(portal.color), fontWeight: active ? 700 : 500 };
-            return active ? (
-              <Link
-                key={portal.label}
-                to={portal.path ?? "/"}
-                className={className}
-                style={style}
-                onClick={onClose}
-              >
-                {portal.label}
-              </Link>
-            ) : (
-              <a
-                key={portal.label}
-                href={portalUrl(portal, nodeConfig?.deployment_nodes)}
-                className={className}
-                style={style}
-              >
-                {portal.label}
-              </a>
+          <a
+            href={EARTHREF.url}
+            className={portalClass}
+            style={{ color: inkColor(EARTHREF.color), fontWeight: 500 }}
+          >
+            {EARTHREF.label}
+          </a>
+          {isFiestaActive(pathname) ? (
+            <Link
+              to="/"
+              aria-current="page"
+              className={portalClass}
+              style={{ color: inkColor(FIESTA_BLUE), fontWeight: 700 }}
+              onClick={onClose}
+            >
+              {FIESTA_PORTAL.key}
+            </Link>
+          ) : (
+            <a
+              href={fiestaHomeUrl()}
+              className={portalClass}
+              style={{ color: inkColor(FIESTA_BLUE), fontWeight: 500 }}
+            >
+              {FIESTA_PORTAL.key}
+            </a>
+          )}
+          <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Repositories
+          </div>
+          {entries.map((entry) => {
+            const active = isActivePortal(entry, pathname, config?.key);
+            return (
+              <PortalEntryLink
+                key={entry.label}
+                entry={entry}
+                active={active}
+                deploymentNodes={nodeConfig?.deployment_nodes}
+                className={`flex items-center ${portalClass} ${active ? "[&_span]:font-bold" : ""}`}
+                onClick={active ? onClose : undefined}
+              />
             );
           })}
         </nav>

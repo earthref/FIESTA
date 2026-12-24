@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 import { ErrorMessage } from "../components/error-message";
 import { IconButton, type IconButtonProps } from "../components/icon-button";
@@ -163,7 +162,7 @@ function imageUrl(image: string, base: string): string {
 }
 
 /** Legacy home_news.jsx: `h3` with a `ui mini image floated left` (35px), then
- * a justified paragraph (the title stays left-aligned); items separated by `ui divider`s. The HTML is
+ * a paragraph (justified in legacy, left-aligned in the news column since 2026-12-15); items separated by `ui divider`s. The HTML is
  * admin-authored (node YAML), so it is sanitized on render. */
 export function NewsItem({
   item,
@@ -217,6 +216,57 @@ export function NewsItem({
   );
 }
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * The news items a node's home shows: its YAML's `features.home.news`, or for
+ * a node with none yet (a new repository) a default welcome item from its
+ * title and subtitle (2026-12-15, Anthony Koppers). A node replaces it by
+ * writing its own first item.
+ */
+export function homeNews(config: NodeConfig): HomeNews[] {
+  const news = config.features.home?.news ?? [];
+  if (news.length > 0) return news;
+  return [
+    {
+      title: `Welcome to ${config.key}`,
+      html:
+        `Welcome to the ${escapeHtml(config.title)}, a FIESTA data repository on EarthRef.org. ` +
+        `${escapeHtml(config.subtitle.trim())} Use the <b>Search Interface</b> to browse ` +
+        "its contributions, and watch this column for news.",
+      image: null,
+      link: null,
+    },
+  ];
+}
+
+/**
+ * The home pages' news column (FIESTA deviation, 2026-12-15, Anthony Koppers):
+ * from 1024px a narrow column (15%, about 60% of legacy's four of sixteen)
+ * flush with the page's right edge, on the node's soft tint from the top of
+ * the page body to the footer; stacked below the main column on narrower
+ * screens. Left-aligned, and long words (an email address) wrap: legacy's
+ * justified text left wide gaps in a column this narrow.
+ */
+export function NewsColumn({ children }: { children: ReactNode }) {
+  return (
+    <aside
+      className="mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] [overflow-wrap:anywhere] lg:mt-0 lg:w-[15%] lg:min-w-[13rem] lg:shrink-0 lg:pt-[1rem]"
+      aria-label="News"
+    >
+      {children}
+    </aside>
+  );
+}
+
+/** Both home pages' grid: the main column, then the news column flush with
+ * the page's right edge and bottom (main's 2em side padding, the 0.5em the
+ * layout keeps above the footer), stretched to the main column's height. */
+export const homeGrid = "-mx-[1rem] flex flex-col lg:-mb-[0.5em] lg:-mr-[2em] lg:flex-row";
+export const homeMain = "min-w-0 lg:flex-1";
+
 export function HomePage() {
   const { data: config } = useNodeConfig();
   // Phones: the quick launch cards one above another and the recent
@@ -241,13 +291,14 @@ export function HomePage() {
 
   const home = config.features.home ?? { resources: [], news: [] };
   const resources = home.resources.length > 0 ? home.resources : defaultResources(config);
+  const news = homeNews(config);
 
   return (
-    /* `ui grid divided`: margin −1rem, row padding 1rem 0, 12/4 columns with
-       1rem side padding; the news column carries the 1px left divider. */
-    <div className="-mx-[1rem] lg:-my-[1rem]">
-      <div className="flex flex-col py-[1rem] lg:flex-row">
-        <div className="min-w-0 lg:w-3/4" style={{ padding: "0 1rem" }}>
+    /* Legacy `ui grid divided` (12/4 columns, 1rem side padding); the news
+       column is FIESTA's own since 2026-12-15 (NewsColumn). */
+    <div className="lg:-mt-[1rem]">
+      <div className={homeGrid}>
+        <div className={homeMain} style={{ padding: "1rem" }}>
           <div className="flex flex-wrap" style={threeCards}>
             <div className={threeCardClass} style={threeCard}>
               <IconButton
@@ -335,30 +386,15 @@ export function HomePage() {
           )}
         </div>
 
-        {/* News column (4 of 16) with the grid's vertical divider; justified like legacy */}
-        <aside
-          className="mt-[1rem] lg:mt-0 lg:w-1/4 lg:shadow-[-1px_0_0_0_rgba(34,36,38,0.15)]"
-          style={{ padding: "0 1rem", textAlign: "justify" }}
-          aria-label="News"
-        >
+        <NewsColumn>
           <DividerHeader columnTop>News</DividerHeader>
-          {home.news.length === 0 && (
-            <>
-              <p style={{ margin: "1em 0" }}>No news yet.</p>
-              <p style={{ margin: "0 0 1em" }}>
-                <Link to="/Contact" className="text-node-ink hover:underline">
-                  Contact the {config.key} team
-                </Link>
-              </p>
-            </>
-          )}
-          {home.news.map((item, index) => (
+          {news.map((item, index) => (
             <div key={item.title}>
               {index > 0 && <Rule />}
               <NewsItem item={item} first={index === 0} />
             </div>
           ))}
-        </aside>
+        </NewsColumn>
       </div>
     </div>
   );

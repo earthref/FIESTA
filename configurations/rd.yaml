@@ -90,6 +90,9 @@ search:
   # one with no filter is skipped.
   pinned_filters:
     - { filters: [Reservoir, Periodic Table, Isotope, Ratio, Author] }
+  # The collapsed group at the foot of the sidebar (2026-12-21).
+  specialty_filters:
+    - { filters: [With Data, Without Data, Contribution ID, Contributed On] }
 
 storage:
   bucket: rd
@@ -111,6 +114,17 @@ pages: []
 
 features:
   plugins: [periodic-table, earth-section, column-split, kd-plots]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to the GERM Reservoir Database
+        html: >-
+          The <b>GERM Reservoir Database</b> holds summary data on the element concentrations,
+          isotope compositions and element ratios of the Earth's reservoirs, from the solar system
+          and meteorites to the mantle, the crust, rivers, seawater and the atmosphere, compiled
+          from the peer-reviewed literature for the Geochemical Earth Reference Model. Each
+          reservoir is a contribution and each value carries its own reference. Use the <b>Search
+          Interface</b> to compare reservoirs and download their values.
 
 plugins:
   # The legacy GERMRD home page's periodic-table browse; isotopes and ratios

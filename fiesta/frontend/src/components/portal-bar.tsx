@@ -5,15 +5,18 @@ import { PORTAL } from "../lib/base";
 import { inkColor, useNodeConfig } from "../lib/config";
 import {
   EARTHREF,
+  FIESTA_BLUE,
   FIESTA_PORTAL,
+  fiestaHomeUrl,
   isActivePortal,
-  PORTALS,
-  portalUrl,
+  isFiestaActive,
+  usePortalEntries,
   usePortalIdentity,
 } from "../lib/portals";
 import { useTheme } from "../lib/theme";
 import { useLoginModal } from "./login-modal";
 import { MobileDrawer } from "./mobile-drawer";
+import { PortalSelect } from "./portal-select";
 import { Icon } from "./ui/icon";
 import { UserMenu } from "./user-menu";
 
@@ -24,6 +27,11 @@ import { UserMenu } from "./user-menu";
  * bottom edge with a 2px transparent border. The active portal is node-colored
  * with a node-colored border. A sidebar (hamburger) item comes first below
  * 1024px; wide screens show the full portal bar instead, so it is hidden there.
+ *
+ * FIESTA deviation (2026-12-15, Anthony Koppers): the wide bar is EarthRef.org
+ * (green), FIESTA (the FIESTA blue, its portal home), then one repository
+ * menu over every node and portal (components/portal-select.tsx) instead of
+ * a link per portal.
  */
 const itemClass =
   "flex items-center self-end whitespace-nowrap text-ink " +
@@ -44,8 +52,9 @@ export function PortalBar() {
   // names FIESTA and highlights EarthRef.org or the page instead.
   const portal = usePortalIdentity();
   const config = portal ? undefined : nodeConfig;
-  // Nodes whose web app production does not serve are left out (node YAML `publish.web`).
-  const portals = PORTALS.filter((portal) => !nodeConfig?.hidden_nodes?.includes(portal.label));
+  // Nodes whose web app production does not serve are left out (node YAML
+  // `publish.web`); the rest by public contributions, most first.
+  const entries = usePortalEntries();
   const { user } = useAuth();
   const { openLogin } = useLoginModal();
   const { theme, toggle: toggleTheme } = useTheme();
@@ -82,9 +91,9 @@ export function PortalBar() {
         {portal && !PORTAL ? (
           // References or Users under a node: FIESTA's home is the EarthRef entry.
           <a
-            href={portalUrl(EARTHREF, nodeConfig?.deployment_nodes)}
+            href={fiestaHomeUrl()}
             className={`${itemClass} font-bold lg:hidden`}
-            style={{ ...itemStyle, color: inkColor(FIESTA_PORTAL.color) }}
+            style={{ ...itemStyle, color: inkColor(FIESTA_BLUE) }}
           >
             {FIESTA_PORTAL.key}
           </a>
@@ -92,35 +101,46 @@ export function PortalBar() {
           <Link
             to="/"
             className={`${itemClass} font-bold lg:hidden`}
-            style={{ ...itemStyle, color: inkColor((config ?? FIESTA_PORTAL).color) }}
+            style={{ ...itemStyle, color: inkColor(config?.color ?? FIESTA_BLUE) }}
           >
             {(config ?? FIESTA_PORTAL).key}
           </Link>
         )}
 
-        {/* Wide (≥1024px): full portal bar */}
+        {/* Wide (≥1024px): EarthRef.org, FIESTA, and the repository menu */}
         <nav aria-label="EarthRef portals" className="hidden items-stretch lg:flex">
-          {portals.map((portal) => {
-            const active = isActivePortal(portal, pathname, config?.key);
-            const style = {
-              ...itemStyle,
-              ...(active ? { color: inkColor(portal.color), borderBottomColor: portal.color } : {}),
-            };
-            return active ? (
-              <Link key={portal.label} to={portal.path ?? "/"} className={itemClass} style={style}>
-                {portal.label}
-              </Link>
-            ) : (
-              <a
-                key={portal.label}
-                href={portalUrl(portal, nodeConfig?.deployment_nodes)}
-                className={itemClass}
-                style={style}
-              >
-                {portal.label}
-              </a>
-            );
-          })}
+          <a
+            href={EARTHREF.url}
+            className={itemClass}
+            style={{ ...itemStyle, color: inkColor(EARTHREF.color) }}
+          >
+            {EARTHREF.label}
+          </a>
+          {isFiestaActive(pathname) ? (
+            <Link
+              to="/"
+              aria-current="page"
+              className={itemClass}
+              style={{ ...itemStyle, color: inkColor(FIESTA_BLUE), borderBottomColor: FIESTA_BLUE }}
+            >
+              {FIESTA_PORTAL.key}
+            </Link>
+          ) : (
+            <a
+              href={fiestaHomeUrl()}
+              className={itemClass}
+              style={{ ...itemStyle, color: inkColor(FIESTA_BLUE) }}
+            >
+              {FIESTA_PORTAL.key}
+            </a>
+          )}
+          <PortalSelect
+            entries={entries}
+            active={entries.find((entry) => isActivePortal(entry, pathname, config?.key))}
+            deploymentNodes={nodeConfig?.deployment_nodes}
+            className={itemClass}
+            style={itemStyle}
+          />
         </nav>
 
         {/* User / login menu (always visible, right) */}

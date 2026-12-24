@@ -3,7 +3,9 @@
 // summary.* path a plugin indexes) or a bounding box. Saving writes the whole
 // list and clears the legacy search.facets key. Column suggestions come from the
 // node's latest data model. Below the list, the filters pinned at the top of the
-// sidebar per level and view (search.pinned_filters), written only when changed.
+// sidebar per level and view (search.pinned_filters) and those in its collapsed
+// Specialty Filters group at the foot (search.specialty_filters), each written
+// only when changed.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -43,7 +45,8 @@ interface Row {
   filter: SettingsFilter;
 }
 
-/** A search.pinned_filters rule (lib/pinned-filters.ts), its lists filled in. */
+/** A search.pinned_filters or search.specialty_filters rule
+ * (lib/pinned-filters.ts), its lists filled in. */
 interface PinRule {
   levels: string[];
   views: string[];
@@ -54,6 +57,11 @@ interface PinRow {
   rule: PinRule;
 }
 type SettingsPins = NonNullable<NodeSettings["search"]["pinned_filters"]>;
+type PinList = "pinned_filters" | "specialty_filters";
+const PIN_NOUN: Record<PinList, string> = {
+  pinned_filters: "Pinned Filters",
+  specialty_filters: "Specialty Filters",
+};
 
 const pinRules = (pins: SettingsPins | null | undefined): PinRule[] =>
   (pins ?? []).map((rule) => ({
@@ -107,10 +115,23 @@ export function FiltersEditor({
     [settings.search.pinned_filters],
   );
   const [pins, setPins] = useState<PinRow[]>(() => pinRows(initialPins));
-  const [editingPin, setEditingPin] = useState<{ id: string | null; rule: PinRule } | null>(null);
   useEffect(() => {
     setPins(pinRows(initialPins));
   }, [initialPins]);
+  // The filters in the sidebar's collapsed Specialty Filters group, at its foot.
+  const initialSpecialty = useMemo(
+    () => pinRules(settings.search.specialty_filters),
+    [settings.search.specialty_filters],
+  );
+  const [specialty, setSpecialty] = useState<PinRow[]>(() => pinRows(initialSpecialty));
+  useEffect(() => {
+    setSpecialty(pinRows(initialSpecialty));
+  }, [initialSpecialty]);
+  const [editingPin, setEditingPin] = useState<{
+    list: PinList;
+    id: string | null;
+    rule: PinRule;
+  } | null>(null);
 
   // The latest data model, for facet/range field suggestions.
   const dmPath = `${settings.data_model.dir}/${settings.data_model.latest}.json`;
@@ -187,6 +208,8 @@ export function FiltersEditor({
     ]),
   ];
   const pinsChanged = JSON.stringify(pins.map((p) => p.rule)) !== JSON.stringify(initialPins);
+  const specialtyChanged =
+    JSON.stringify(specialty.map((p) => p.rule)) !== JSON.stringify(initialSpecialty);
 
   const save = useMutation({
     mutationFn: () => {
@@ -198,6 +221,11 @@ export function FiltersEditor({
         ops.push({
           path: ["search", "pinned_filters"],
           value: pins.length ? pins.map((p) => pinYaml(p.rule)) : null,
+        });
+      if (specialtyChanged)
+        ops.push({
+          path: ["search", "specialty_filters"],
+          value: specialty.length ? specialty.map((p) => pinYaml(p.rule)) : null,
         });
       return patchSettings(slug, ops, settingsLock);
     },
@@ -211,18 +239,12 @@ export function FiltersEditor({
     [next[index], next[target]] = [next[target], next[index]];
     setRows(next);
   };
-  const movePin = (index: number, delta: number) => {
-    const target = index + delta;
-    if (target < 0 || target >= pins.length) return;
-    const next = [...pins];
-    [next[index], next[target]] = [next[target], next[index]];
-    setPins(next);
-  };
-  const applyPin = (id: string | null, rule: PinRule) => {
-    setPins(
+  const applyPin = (list: PinList, id: string | null, rule: PinRule) => {
+    const [current, set] = list === "pinned_filters" ? [pins, setPins] : [specialty, setSpecialty];
+    set(
       id === null
-        ? [...pins, { id: nextId(), rule }]
-        : pins.map((p) => (p.id === id ? { ...p, rule } : p)),
+        ? [...current, { id: nextId(), rule }]
+        : current.map((p) => (p.id === id ? { ...p, rule } : p)),
     );
     setEditingPin(null);
   };
@@ -239,7 +261,8 @@ export function FiltersEditor({
   const dirty =
     JSON.stringify(rows.map((r) => r.filter)) !== JSON.stringify(initial) ||
     settings.search.facets !== undefined ||
-    pinsChanged;
+    pinsChanged ||
+    specialtyChanged;
 
   return (
     <div className="space-y-3">
@@ -254,6 +277,7 @@ export function FiltersEditor({
             onClick={() => {
               setRows(initial.map((filter) => ({ id: nextId(), filter })));
               setPins(pinRows(initialPins));
+              setSpecialty(pinRows(initialSpecialty));
             }}
           >
             Reset
@@ -350,83 +374,38 @@ export function FiltersEditor({
         apply, one naming views wins over one naming only levels, and the first over later ones. A
         name the sidebar has no filter for is skipped.
       </p>
-      <Table>
-        <THead>
-          <tr>
-            <Th>Filters</Th>
-            <Th>Levels</Th>
-            <Th>Views</Th>
-            <Th />
-          </tr>
-        </THead>
-        <TBody>
-          {pins.map((pin, index) => (
-            <Tr key={pin.id}>
-              <Td>{pin.rule.filters.join(", ")}</Td>
-              <Td className="text-xs text-gray-600">{pin.rule.levels.join(", ") || "all"}</Td>
-              <Td className="text-xs text-gray-600">{pin.rule.views.join(", ") || "all"}</Td>
-              <Td className="whitespace-nowrap">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label="Move up"
-                  disabled={index === 0}
-                  onClick={() => movePin(index, -1)}
-                >
-                  ↑
-                </Button>{" "}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label="Move down"
-                  disabled={index === pins.length - 1}
-                  onClick={() => movePin(index, 1)}
-                >
-                  ↓
-                </Button>{" "}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setEditingPin({ id: pin.id, rule: pin.rule })}
-                >
-                  Edit
-                </Button>{" "}
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => setPins(pins.filter((p) => p.id !== pin.id))}
-                >
-                  Delete
-                </Button>
-              </Td>
-            </Tr>
-          ))}
-          {pins.length === 0 && (
-            <Tr>
-              <Td className="text-gray-500">
-                Nothing pinned: the sidebar lists applied filters, then the most records.
-              </Td>
-            </Tr>
-          )}
-        </TBody>
-      </Table>
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => setEditingPin({ id: null, rule: { levels: [], views: [], filters: [] } })}
-      >
-        + Add Pinned Filters
-      </Button>
+      <PinTable
+        pins={pins}
+        setPins={setPins}
+        onEdit={(id, rule) => setEditingPin({ list: "pinned_filters", id, rule })}
+        empty="Nothing pinned: the sidebar lists applied filters, then the most records."
+        addLabel="+ Add Pinned Filters"
+      />
+
+      <h3 className="pt-3 text-sm font-bold text-gray-700">Specialty filters at the foot</h3>
+      <p className="text-sm text-gray-600">
+        These filters close the sidebar, in this order, in a Specialty Filters group that is
+        collapsed until opened (or one of them is applied), under the same rules as the pinned ones.
+        A filter pinned at the top there too stays at the top.
+      </p>
+      <PinTable
+        pins={specialty}
+        setPins={setSpecialty}
+        onEdit={(id, rule) => setEditingPin({ list: "specialty_filters", id, rule })}
+        empty="No specialty filters: every filter is listed with the rest."
+        addLabel="+ Add Specialty Filters"
+      />
 
       {editingPin && (
         <PinModal
+          noun={PIN_NOUN[editingPin.list]}
           id={editingPin.id}
           rule={editingPin.rule}
           filterOptions={pinFilters}
           levelNames={levelNames}
           viewOptions={pinViews}
           onClose={() => setEditingPin(null)}
-          onApply={applyPin}
+          onApply={(id, rule) => applyPin(editingPin.list, id, rule)}
         />
       )}
 
@@ -600,8 +579,97 @@ function FilterModal({
   );
 }
 
-/** The edit form for one pinned-filters rule, one <Modal>. */
+/** A list of pinned-filters (or specialty-filters) rules: reorder, edit, delete, add. */
+function PinTable({
+  pins,
+  setPins,
+  onEdit,
+  empty,
+  addLabel,
+}: {
+  pins: PinRow[];
+  setPins: (next: PinRow[]) => void;
+  onEdit: (id: string | null, rule: PinRule) => void;
+  empty: string;
+  addLabel: string;
+}) {
+  const movePin = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= pins.length) return;
+    const next = [...pins];
+    [next[index], next[target]] = [next[target], next[index]];
+    setPins(next);
+  };
+  return (
+    <>
+      <Table>
+        <THead>
+          <tr>
+            <Th>Filters</Th>
+            <Th>Levels</Th>
+            <Th>Views</Th>
+            <Th />
+          </tr>
+        </THead>
+        <TBody>
+          {pins.map((pin, index) => (
+            <Tr key={pin.id}>
+              <Td>{pin.rule.filters.join(", ")}</Td>
+              <Td className="text-xs text-gray-600">{pin.rule.levels.join(", ") || "all"}</Td>
+              <Td className="text-xs text-gray-600">{pin.rule.views.join(", ") || "all"}</Td>
+              <Td className="whitespace-nowrap">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Move up"
+                  disabled={index === 0}
+                  onClick={() => movePin(index, -1)}
+                >
+                  ↑
+                </Button>{" "}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Move down"
+                  disabled={index === pins.length - 1}
+                  onClick={() => movePin(index, 1)}
+                >
+                  ↓
+                </Button>{" "}
+                <Button size="sm" variant="secondary" onClick={() => onEdit(pin.id, pin.rule)}>
+                  Edit
+                </Button>{" "}
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => setPins(pins.filter((p) => p.id !== pin.id))}
+                >
+                  Delete
+                </Button>
+              </Td>
+            </Tr>
+          ))}
+          {pins.length === 0 && (
+            <Tr>
+              <Td className="text-gray-500">{empty}</Td>
+            </Tr>
+          )}
+        </TBody>
+      </Table>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => onEdit(null, { levels: [], views: [], filters: [] })}
+      >
+        {addLabel}
+      </Button>
+    </>
+  );
+}
+
+/** The edit form for one pinned-filters (or specialty-filters) rule, one <Modal>. */
 function PinModal({
+  noun,
   id,
   rule,
   filterOptions,
@@ -610,6 +678,7 @@ function PinModal({
   onClose,
   onApply,
 }: {
+  noun: string;
   id: string | null;
   rule: PinRule;
   filterOptions: string[];
@@ -638,7 +707,7 @@ function PinModal({
       open
       wide
       onClose={onClose}
-      title={id === null ? "New Pinned Filters" : "Edit Pinned Filters"}
+      title={id === null ? `New ${noun}` : `Edit ${noun}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -655,7 +724,7 @@ function PinModal({
           label="Filters"
           hint={
             error ??
-            "In the order they lead the sidebar: a filter's label as the sidebar shows it (Geospatial, a configured label, With Data, a column's label)"
+            "In the order the sidebar lists them: a filter's label as the sidebar shows it (Geospatial, a configured label, With Data, a column's label)"
           }
         >
           <TagInput

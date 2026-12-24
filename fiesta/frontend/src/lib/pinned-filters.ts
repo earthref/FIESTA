@@ -1,8 +1,11 @@
 // The search sidebar's order: a node's pinned filters (YAML
-// `search.pinned_filters`) first, then applied ones, then the most records.
+// `search.pinned_filters`) first, then applied ones, then the most records,
+// and last its specialty filters (`search.specialty_filters`), a group
+// collapsed by default.
 import type { PinnedFilters } from "./types";
 
-/** The filters pinned at the top of the sidebar on `level` and `view`: those
+/** The filters a rule list (`search.pinned_filters`, at the top, or
+ * `search.specialty_filters`, at the foot) pins on `level` and `view`: those
  * of the most specific rule that applies there (a rule's empty `levels` or
  * `views` means any). Naming views counts 2 and naming levels 1, so a
  * level + view rule beats a view rule, which beats a level rule, which beats a
@@ -37,35 +40,52 @@ export interface OrderableEntry {
   chips: readonly unknown[];
 }
 
-/** The sidebar's entries in order, as two lists drawn one after the other:
+/** The sidebar's entries in order, as three lists drawn one after the other:
  * `pinned`, in pin order (a pin matches an entry's key or label, in any case;
- * one matching none is skipped), and `rest`: the applied ones, then the others by count,
- * most first, the given order breaking ties. An entry no record has a value
- * for is left out unless it is pinned or applied: a pinned filter with
- * nothing to pick shows (disabled) in its place. */
+ * one matching none is skipped), `rest`: the applied ones, then the others by
+ * count, most first, the given order breaking ties, and `specialty`, in its
+ * pins' order (an entry pinned at the top too stays there). An entry no record
+ * has a value for is left out unless it is pinned, specialty or applied: a
+ * pinned filter with nothing to pick shows (disabled) in its place. */
 export function orderSidebarEntries<T extends OrderableEntry>(
   entries: T[],
   pinned: string[],
-): { pinned: T[]; rest: T[] } {
-  const pins = pinned.map((name) => name.trim().toLowerCase());
-  const pinOf = (entry: T) => {
-    const key = entry.key.toLowerCase();
-    const label = entry.label.toLowerCase();
-    return pins.findIndex((pin) => pin === key || pin === label);
+  specialty: string[] = [],
+): { pinned: T[]; rest: T[]; specialty: T[] } {
+  const indexOf = (names: string[]) => {
+    const pins = names.map((name) => name.trim().toLowerCase());
+    return (entry: T) => {
+      const key = entry.key.toLowerCase();
+      const label = entry.label.toLowerCase();
+      return pins.findIndex((pin) => pin === key || pin === label);
+    };
   };
-  const ranked = entries.map((entry, order) => ({
-    entry,
-    order,
-    pin: pinOf(entry),
-    applied: entry.chips.length > 0,
-  }));
+  const pinOf = indexOf(pinned);
+  const specialtyOf = indexOf(specialty);
+  const ranked = entries.map((entry, order) => {
+    const pin = pinOf(entry);
+    return {
+      entry,
+      order,
+      pin,
+      special: pin < 0 ? specialtyOf(entry) : -1,
+      applied: entry.chips.length > 0,
+    };
+  });
   return {
     pinned: ranked
       .filter(({ pin }) => pin >= 0)
       .sort((a, b) => a.pin - b.pin || a.order - b.order)
       .map(({ entry }) => entry),
+    specialty: ranked
+      .filter(({ special }) => special >= 0)
+      .sort((a, b) => a.special - b.special || a.order - b.order)
+      .map(({ entry }) => entry),
     rest: ranked
-      .filter(({ entry, pin, applied }) => pin < 0 && (applied || entry.count !== 0))
+      .filter(
+        ({ entry, pin, special, applied }) =>
+          pin < 0 && special < 0 && (applied || entry.count !== 0),
+      )
       .sort(
         (a, b) =>
           Number(b.applied) - Number(a.applied) ||

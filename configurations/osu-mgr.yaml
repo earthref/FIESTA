@@ -205,6 +205,16 @@ pages: []
 
 features:
   plugins: [sample-tiles]
+  # Home page news column, newest first; the oldest is the welcome item (2026-12-15).
+  home:
+    news:
+      - title: Welcome to the OSU-MGR
+        html: >-
+          The <b>Oregon State University Marine and Geology Repository</b> curates marine and
+          terrestrial sediment cores, dredged and ROV-collected rocks, and the data collected from
+          them. This catalog lists its holdings by cruise, core, section and sample, with their
+          images and data files. Use the <b>Search Interface</b> to find material for your
+          research.
 
 # Production serves the API but not the web app at
 # /OSU-MGR/, and the portal bar leaves it out; a local stack serves both.

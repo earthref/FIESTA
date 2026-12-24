@@ -371,7 +371,9 @@ or `href` for an external URL) and `features.home.news` the news items
 (title, HTML body, optional image and link). Images and other files a node's
 YAML refers to live in `configurations/<slug>/assets/` and are served at
 `/v2/{node}/config/assets/<path>`. A node with no `resources` gets a default set
-(data model, vocabularies, method codes, API, help).
+(data model, vocabularies, method codes, API, help). A node with no `news` shows a default
+welcome item from its title and subtitle; give a new node its own welcome item
+(what the repository holds) as its first `news` entry.
 
 Node-specific features (MagIC poles, CDR depth plots, KArAr age plateaus)
 are **plugins** activated per node via `features.plugins`, with per-node
@@ -422,6 +424,30 @@ plugins' filters, With / Without Data, the data model's column labels) and
 views; saving writes
 `search.pinned_filters` only when the rules changed, and removes it when none
 are left.
+
+### Specialty filters
+
+Filters most searches do not need (With / Without Data, Contribution ID,
+Contributed On, a name's alternatives) can be kept out of the way at the
+sidebar's foot with `search.specialty_filters`: rules of the same shape and
+matching as `pinned_filters` (most specific rule wins, names are labels or
+keys, a name with no entry is skipped, the same loader checks):
+
+```yaml
+search:
+  specialty_filters:
+    - { filters: [With Data, Without Data, Contribution ID, Contributed On] }
+```
+
+- They close the list, in the order listed and whatever their counts (one with
+  no values shows disabled), in a "Specialty Filters" group that is collapsed
+  until its header is clicked, opened by itself while one of them is applied
+  (the header counts the applied ones), and opened on its matches while
+  "Find a filter" has text.
+- A filter that the matching `pinned_filters` rule also pins stays at the top.
+
+The Search Filters admin tab edits them under "Specialty filters at the foot",
+as the pinned ones, and writes `search.specialty_filters` only when changed.
 
 ## CLI
 

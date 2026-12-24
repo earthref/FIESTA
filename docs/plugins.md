@@ -185,7 +185,8 @@ its own (Rock Magnetism's `px-3`).
 sidebar (`filtersPanel` instead replaces the whole sidebar). Since 2026-11-23
 they are ordered with the node's own (`lib/pinned-filters.ts`): a node's
 `search.pinned_filters` pins one by its `label` (also its name in the
-"Find a filter" search) or by `plugin:<key>`, and an unpinned one sorts by its
+"Find a filter" search) or by `plugin:<key>` (`search.specialty_filters`
+likewise puts one in the collapsed group at the foot), and an unpinned one sorts by its
 count, hidden at zero unless applied; `counted: false` (a filter whose first
 field is not a facet, GEOMAGIA's Radius Search) shows no count and sorts after
 the counted ones. Each `PluginFilter` names the query-token `fields` it sets, so the
