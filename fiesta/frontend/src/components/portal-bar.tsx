@@ -71,6 +71,7 @@ export function PortalBar() {
 
   return (
     <div
+      data-portal-bar=""
       className="fixed inset-x-0 top-0 z-40 bg-bar"
       style={{ borderBottom: "2px solid var(--er-line)", minHeight: 40 }}
     >

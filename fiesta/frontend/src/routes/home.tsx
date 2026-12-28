@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from "react";
 import { ErrorMessage } from "../components/error-message";
 import { IconButton, type IconButtonProps } from "../components/icon-button";
 import { quickLaunchViews } from "../components/quick-launch";
@@ -242,29 +242,111 @@ export function homeNews(config: NodeConfig): HomeNews[] {
   ];
 }
 
+const NEWS_OPEN_KEY = "fiesta.news.open";
+
+function readNewsOpen(): boolean {
+  try {
+    return localStorage.getItem(NEWS_OPEN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 /**
- * The home pages' news column (FIESTA deviation, 2026-12-15, Anthony Koppers):
- * from 1024px a narrow column (15%, about 60% of legacy's four of sixteen)
- * flush with the page's right edge, on the node's soft tint from the top of
- * the page body to the footer; stacked below the main column on narrower
- * screens. Left-aligned, and long words (an email address) wrap: legacy's
- * justified text left wide gaps in a column this narrow.
+ * The home pages' news panel (FIESTA deviation, 2026-12-15 and 2026-12-27,
+ * Anthony Koppers). From 1024px it is a side panel fixed to the page's right
+ * edge, from right under the top bar down to the footer, on the node's soft
+ * tint; the layout's content (node header, menu and page) makes room for it
+ * through `--news-w`, so the bar and the footer stay page wide. It can be
+ * collapsed to a narrow strip; it opens by default and the choice is kept in
+ * localStorage. On narrower screens it is stacked below the main column and
+ * always open. Left-aligned, and long words (an email address) wrap.
  */
 export function NewsColumn({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(readNewsOpen);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--news-w", open ? NEWS_WIDTH : NEWS_COLLAPSED_WIDTH);
+    return () => {
+      root.style.removeProperty("--news-w");
+    };
+  }, [open]);
+
+  // The panel starts right under the fixed top bar, whose height grows when
+  // its items wrap.
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const bar = document.querySelector<HTMLElement>("[data-portal-bar]");
+    if (!bar) return;
+    const measure = () => setTop(bar.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(NEWS_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Private browsing: the choice lasts for this page only.
+    }
+  };
+
   return (
     <aside
-      className="mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] [overflow-wrap:anywhere] lg:mt-0 lg:w-[15%] lg:min-w-[13rem] lg:shrink-0 lg:pt-[1rem]"
+      className={cx(
+        "mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] [overflow-wrap:anywhere]",
+        "lg:fixed lg:right-0 lg:top-[var(--news-top,4em)] lg:bottom-[var(--footer-h,3.5em)] lg:z-30 lg:mt-0 lg:w-[var(--news-w)] lg:overflow-y-auto lg:border-l lg:border-[var(--er-line)] lg:pt-[1rem]",
+        !open && "lg:overflow-hidden lg:px-0",
+      )}
       aria-label="News"
+      style={top === null ? undefined : ({ "--news-top": `${top}px` } as CSSProperties)}
     >
-      {children}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls="news-panel-content"
+        title={open ? "Hide the news panel" : "Show the news panel"}
+        className={cx(
+          "hidden items-center justify-center rounded text-node-ink hover:bg-black/10 lg:flex dark:hover:bg-white/10",
+          open
+            ? "absolute left-[0.5rem] top-[0.875rem] h-[1.75rem] w-[1.75rem] border border-[var(--er-line)] bg-node-soft"
+            : "h-full w-full flex-col gap-[0.75rem]",
+        )}
+      >
+        <span aria-hidden="true" className="text-[1.25rem] leading-none">
+          {open ? "\u203a" : "\u2039"}
+        </span>
+        {!open && (
+          <span
+            className="font-bold [writing-mode:vertical-rl]"
+            style={{ letterSpacing: "0.05em" }}
+          >
+            News
+          </span>
+        )}
+        <span className="sr-only">{open ? "Hide the news panel" : "Show the news panel"}</span>
+      </button>
+      <div id="news-panel-content" className={cx(!open && "lg:hidden")}>
+        {children}
+      </div>
     </aside>
   );
 }
 
-/** Both home pages' grid: the main column, then the news column flush with
- * the page's right edge and bottom (main's 2em side padding, the 0.5em the
- * layout keeps above the footer), stretched to the main column's height. */
-export const homeGrid = "-mx-[1rem] flex flex-col lg:-mb-[0.5em] lg:-mr-[2em] lg:flex-row";
+/** The open panel's width (15% of the page, about 60% of legacy's four of
+ * sixteen columns) and the collapsed strip's. */
+const NEWS_WIDTH = "clamp(13rem, 15vw, 22rem)";
+const NEWS_COLLAPSED_WIDTH = "2.25rem";
+
+/** Both home pages' grid: the main column, then the news panel, which from
+ * 1024px is fixed to the page's right edge and out of this flow. */
+export const homeGrid = "-mx-[1rem] flex flex-col";
 export const homeMain = "min-w-0 lg:flex-1";
 
 export function HomePage() {

@@ -112,8 +112,9 @@ export function RootLayout() {
         <div className="min-h-screen bg-surface">
           <PortalBar />
           {/* layout-content: padding-top 4em clears the fixed bar (layout.less:41-44); the
-            bottom tracks the fixed footer's measured height, which grows as it wraps. */}
-          <div className="pt-[4em] sm:pb-[calc(var(--footer-h,3.5em)_+_0.5em)]">
+            bottom tracks the fixed footer's measured height, which grows as it wraps;
+            from 1024px the right makes room for the home pages' news panel (--news-w). */}
+          <div className="pt-[4em] sm:pb-[calc(var(--footer-h,3.5em)_+_0.5em)] lg:pr-[var(--news-w,0px)]">
             {/* Every page uses the legacy `.full-width` layout variant (padding 0 2em). */}
             <NodeHeader />
             {!portal && <NodeMenu />}
