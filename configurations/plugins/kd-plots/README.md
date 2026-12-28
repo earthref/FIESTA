@@ -1,4 +1,4 @@
-# `kd-plots` (KdD)
+# `kd-plots` (KdD, RD)
 
 Partition-coefficient plots. The legacy KdD app had none; these are the
 standard trace-element views of Kd data. A **Kd Plots** sub-tab on the
@@ -39,6 +39,29 @@ and W as 6+. The small cations have no VIII-fold radius. Volatiles, noble
 gases, the platinum-group elements, Re and Au have none at either
 coordination, so the Onuma diagram leaves them off.
 
+## Concentrations (RD)
+
+The same plots serve the GERM Reservoir Database, whose rows are element
+concentrations of reservoirs: RD's YAML names the tab **Plots** (`label`), the
+plotted quantity Concentration (`quantity`), offers the spider diagram and
+Concentration by element (`views`; the Onuma diagram is a Kd plot), and keeps
+only the rows whose `quantity` is Element (`where`: isotopes and ratios share
+the element column). Each row is converted from its `unit` column to ppm
+(`to_unit`): wt%, g/kg, mg/kg, µg/g, µg/kg, ppb, ng/g, ng/kg, ppt and pg/kg by
+their factors, and a wt%ox value as its oxide (SiO₂, TiO₂, Al₂O₃, FeO as total
+iron, MnO, MgO, CaO, Na₂O, K₂O, P₂O₅, Cr₂O₃, NiO, CoO, H₂O, CO₂, SO₃, …)
+converted to the element (`kd-plots-units.ts`). Rows without a unit, or a
+wt%ox of an element without an oxide, are counted in the notes. A pattern is
+one reservoir's values from one reference (`pattern_columns: [reservoir,
+citation]`).
+
+**Normalized to** (`normalizations`) divides every value by a reference
+pattern's value of the same element: a contribution's rows (with optional
+column filters), converted alike, each element's median. RD offers CI
+chondrite and the primitive mantle of McDonough & Sun (1995), from its own
+reservoirs 49 and 30; the axis then reads Concentration / <reference> with a
+dashed line at 1. Elements the reference lacks are counted in the notes.
+
 No routes: the UI reads the rows through the core
 `GET /v2/{node}/search/{table}/values` (the search's filters and the
 visibility rules applied, up to 50,000 rows), so the plugin adds no data
@@ -53,6 +76,14 @@ Options (`plugins.kd-plots` in the node YAML; each column is checked against the
 | `element` | `element` | the element column (symbols) |
 | `kd`, `kd_sigma`, `kd_low`, `kd_high` | same names | the Kd, its one-sigma uncertainty and its range |
 | `pattern_columns` | `[minerals, rock_types, kd_definition, kd_types]` | with the contribution, what makes a pattern; each is a Color by choice |
+| `label` | `Kd Plots` | the sub-tab's and contribution tab's name |
+| `quantity` | `Kd` | what the values are, on the axis, in tooltips and notes |
+| `views` | `[spider, onuma, distribution]` | the plots offered, in order |
+| `unity_line` | `true` | a dashed line at <quantity> = 1 (always when normalized) |
+| `where` | `{}` | only rows whose columns have these values (case ignored) are plotted |
+| `unit` | none | the column with each row's unit; rows are converted to `to_unit` |
+| `to_unit` | `ppm` | the plotted unit (one of `kd-plots-units.ts` `UNITS`) |
+| `normalizations` | `[]` | reference patterns: `{label, contribution, where}` |
 
 | File | What |
 |---|---|
@@ -61,4 +92,5 @@ Options (`plugins.kd-plots` in the node YAML; each column is checked against the
 | `kd-plots-view.tsx` | the three echarts plots, controls, legend and notes (a lazily loaded chunk) |
 | `kd-plots-data.ts` | rows from the values route, plotted values, patterns, colour groups |
 | `kd-plots-elements.ts` | atomic numbers, valences and Shannon radii; the element orders |
-| `test_kd_plots.py` | options, the KdD activation, the option checks |
+| `kd-plots-units.ts` | concentration units to ppm and the oxides of wt%ox values |
+| `test_kd_plots.py` | options, the KdD and RD activations, the option checks |

@@ -1,0 +1,1528 @@
+[
+  {"name": "Earth", "ids": [42], "children": [
+    {"name": "Atmosphere", "ids": [1], "children": [
+      {"name": "Stratosphere"},
+      {"name": "Troposphere"}
+    ]},
+    {"name": "Biosphere", "children": [
+      {"name": "Continental", "children": [
+        {"name": "Plants", "children": [
+          {"name": "Asia", "children": [
+            {"name": "Epiphytic Lichens"},
+            {"name": "Nepal", "children": [
+              {"name": "Epiphytic Lichens", "children": [
+                {"name": "Asia", "children": [
+                  {"name": "Bhola"},
+                  {"name": "Chepe Valley"},
+                  {"name": "Chhangdik"},
+                  {"name": "Dhaka"},
+                  {"name": "Kathmandu"},
+                  {"name": "Mahastan"},
+                  {"name": "Paigutang"},
+                  {"name": "Pokhara"},
+                  {"name": "Rupgani"}
+                ]}
+              ]}
+            ]}
+          ]},
+          {"name": "Lichens"},
+          {"name": "North America", "children": [
+            {"name": "Epiphytic Lichens"}
+          ]}
+        ]}
+      ]},
+      {"name": "Marine"}
+    ]},
+    {"name": "Hydrosphere", "children": [
+      {"name": "Aquifers", "children": [
+        {"name": "Madison"}
+      ]},
+      {"name": "Cryosphere", "children": [
+        {"name": "Glaciers", "children": [
+          {"name": "Glacial Ice"},
+          {"name": "Glacial Runoff"}
+        ]}
+      ]},
+      {"name": "Lakes", "children": [
+        {"name": "Africa", "children": [
+          {"name": "Lake Bogoria"},
+          {"name": "Lake Tanganyika", "ids": [701]}
+        ]},
+        {"name": "Asia", "children": [
+          {"name": "Aral Sea"},
+          {"name": "Lake Baikal", "ids": [704]},
+          {"name": "Lake Balkhash"},
+          {"name": "Middle East", "children": [
+            {"name": "Caspian Sea", "ids": [702]},
+            {"name": "Dead Sea", "ids": [703]},
+            {"name": "Zohar Springs"}
+          ]},
+          {"name": "Nyer Co"},
+          {"name": "Qinghai"}
+        ]},
+        {"name": "Australia", "children": [
+          {"name": "Lake Eyre"},
+          {"name": "Lake Tyrell"},
+          {"name": "Yilgarn"}
+        ]},
+        {"name": "Central America"},
+        {"name": "Europe"},
+        {"name": "North America", "children": [
+          {"name": "Canada", "children": [
+            {"name": "Freefight Lake"},
+            {"name": "Little Manitou"}
+          ]},
+          {"name": "Mexico"},
+          {"name": "USA", "children": [
+            {"name": "Bristol Dry Lake"},
+            {"name": "Devil's Lake"},
+            {"name": "DV-40"},
+            {"name": "Malad Springs"},
+            {"name": "Mono Lake"},
+            {"name": "Mormon Point"},
+            {"name": "Salt Lake"},
+            {"name": "Salton Sea"},
+            {"name": "West Pond"}
+          ]}
+        ]},
+        {"name": "South America"}
+      ]},
+      {"name": "Precipitation", "children": [
+        {"name": "North America"}
+      ]},
+      {"name": "Rivers", "ids": [5], "children": [
+        {"name": "Africa", "children": [
+          {"name": "Amour", "children": [
+            {"name": "Particulates", "ids": [414]}
+          ]},
+          {"name": "Blue Nile", "ids": [528]},
+          {"name": "Congo", "ids": [419], "children": [
+            {"name": "Particulates", "ids": [420]}
+          ]},
+          {"name": "Douna"},
+          {"name": "Juba", "ids": [564]},
+          {"name": "Kasai"},
+          {"name": "Kenya", "ids": [566]},
+          {"name": "Mengong"},
+          {"name": "Mozambique", "ids": [560]},
+          {"name": "Niger", "ids": [439], "children": [
+            {"name": "Particulates", "ids": [440]}
+          ]},
+          {"name": "Nile", "children": [
+            {"name": "Particulates", "ids": [442]}
+          ]},
+          {"name": "Nyong"},
+          {"name": "Orange", "ids": [546]},
+          {"name": "Oubangui"},
+          {"name": "Sanaga"},
+          {"name": "Tanzania", "ids": [562]},
+          {"name": "Victoria Nile", "ids": [502]},
+          {"name": "Zaire"},
+          {"name": "Zambezi", "ids": [557]}
+        ]},
+        {"name": "Asia", "children": [
+          {"name": "Aldan", "ids": [694]},
+          {"name": "Brahmaputra", "ids": [465]},
+          {"name": "Cauveri", "ids": [550]},
+          {"name": "Changjiang"},
+          {"name": "Chao Phraya", "ids": [521]},
+          {"name": "Dniepr", "ids": [561]},
+          {"name": "Don", "ids": [563]},
+          {"name": "Dvina", "ids": [565]},
+          {"name": "Ganges", "ids": [424], "children": [
+            {"name": "Particulates", "ids": [425]}
+          ]},
+          {"name": "Huanghe"},
+          {"name": "Indonesia", "ids": [554]},
+          {"name": "Indus", "ids": [496]},
+          {"name": "Irrawady", "ids": [556]},
+          {"name": "Japan", "ids": [490]},
+          {"name": "Kolymar", "ids": [693]},
+          {"name": "Lena", "ids": [428], "children": [
+            {"name": "Particulates", "ids": [429]}
+          ]},
+          {"name": "Ludigirka", "ids": [467]},
+          {"name": "Mae Klong", "ids": [539]},
+          {"name": "Mekong", "ids": [434], "children": [
+            {"name": "Particulates", "ids": [435]}
+          ]},
+          {"name": "Narbada", "children": [
+            {"name": "Particulates", "ids": [438]}
+          ]},
+          {"name": "Ob", "children": [
+            {"name": "Particulates", "ids": [444]}
+          ]},
+          {"name": "Pearl", "ids": [495]},
+          {"name": "Philippines", "ids": [494]},
+          {"name": "Salween", "ids": [558]},
+          {"name": "Shinano"},
+          {"name": "Xijiang"},
+          {"name": "Yana", "ids": [468]},
+          {"name": "Yangtze", "ids": [392], "children": [
+            {"name": "Delta Sediments", "ids": [393]}
+          ]},
+          {"name": "Yellow", "ids": [504]},
+          {"name": "Yemissei", "children": [
+            {"name": "Particulates", "ids": [452]}
+          ]},
+          {"name": "Yenisei"}
+        ]},
+        {"name": "Australia", "children": [
+          {"name": "Manning", "ids": [548]},
+          {"name": "Murchison", "ids": [531]},
+          {"name": "Murray", "ids": [509]}
+        ]},
+        {"name": "Europe", "children": [
+          {"name": "Avon", "ids": [553]},
+          {"name": "Beaulieu", "ids": [460]},
+          {"name": "Danube", "ids": [422], "children": [
+            {"name": "Particulates", "ids": [423]}
+          ]},
+          {"name": "Elbe", "ids": [516]},
+          {"name": "Garonne", "ids": [426], "children": [
+            {"name": "Particulates", "ids": [427]}
+          ]},
+          {"name": "Hamble", "ids": [458]},
+          {"name": "Harz"},
+          {"name": "Idel"},
+          {"name": "Itchen", "ids": [457]},
+          {"name": "Kalix"},
+          {"name": "Lobru Hot Springs"},
+          {"name": "Maas", "ids": [549]},
+          {"name": "Meon", "ids": [459]},
+          {"name": "Rhine", "ids": [498]},
+          {"name": "Rhone", "ids": [501]},
+          {"name": "Sandai"},
+          {"name": "Schelde", "ids": [552]},
+          {"name": "Seine", "ids": [530]},
+          {"name": "Severn", "ids": [523]},
+          {"name": "Tamar", "ids": [489]},
+          {"name": "Test", "ids": [456]},
+          {"name": "Tisza", "ids": [529]},
+          {"name": "Vistula", "ids": [508]},
+          {"name": "Vosges"},
+          {"name": "Wesser", "ids": [513]}
+        ]},
+        {"name": "Middle East", "children": [
+          {"name": "Jordan", "children": [
+            {"name": "Allenby", "ids": [215]},
+            {"name": "Jordan River"},
+            {"name": "Yarmouk", "ids": [214]}
+          ]}
+        ]},
+        {"name": "North America", "children": [
+          {"name": "Alaska", "children": [
+            {"name": "Kuskokwim", "ids": [506]},
+            {"name": "Yukon", "ids": [453], "children": [
+              {"name": "Particulates", "ids": [454]}
+            ]}
+          ]},
+          {"name": "Canada", "children": [
+            {"name": "A La Baleine", "ids": [527]},
+            {"name": "Albany", "ids": [520]},
+            {"name": "Arnaud", "ids": [541]},
+            {"name": "Attawapiskat", "ids": [547]},
+            {"name": "Aux Feuilles", "ids": [524]},
+            {"name": "Aux Outardes", "ids": [540]},
+            {"name": "Back", "ids": [534]},
+            {"name": "Beatton"},
+            {"name": "Columbia", "ids": [417], "children": [
+              {"name": "Particulates", "ids": [418]}
+            ]},
+            {"name": "Des Lacs"},
+            {"name": "Eastmain", "ids": [522]},
+            {"name": "Fraser", "ids": [466]},
+            {"name": "Hayes", "ids": [542]},
+            {"name": "Indin"},
+            {"name": "Kazan", "ids": [536]},
+            {"name": "Koksoak", "ids": [503]},
+            {"name": "La Grande", "ids": [518]},
+            {"name": "MacKenzie", "ids": [430], "children": [
+              {"name": "Particulates", "ids": [431]}
+            ]},
+            {"name": "Manicougan", "ids": [512]},
+            {"name": "Middle Churchill", "ids": [533]},
+            {"name": "Mistassini"},
+            {"name": "Moisie", "ids": [538]},
+            {"name": "Moose", "ids": [526]},
+            {"name": "Nass", "ids": [517]},
+            {"name": "Natashquan", "ids": [543]},
+            {"name": "Nelson", "ids": [500]},
+            {"name": "Northern Churchill", "ids": [499]},
+            {"name": "Nottaway", "ids": [507]},
+            {"name": "Ottawa"},
+            {"name": "Peel"},
+            {"name": "Petit Mecatina", "ids": [532]},
+            {"name": "Rupert", "ids": [511]},
+            {"name": "Saguenay", "ids": [505]},
+            {"name": "Skeena", "ids": [515]},
+            {"name": "SLRS-4"},
+            {"name": "Souris"},
+            {"name": "St. John", "ids": [514]},
+            {"name": "St. Lawrence", "ids": [449], "children": [
+              {"name": "Particulates", "ids": [450]}
+            ]},
+            {"name": "St. Maurice", "ids": [525]},
+            {"name": "Stikine", "ids": [519]},
+            {"name": "Thelon", "ids": [535]},
+            {"name": "Winisk", "ids": [537]}
+          ]},
+          {"name": "USA", "children": [
+            {"name": "Amargosa"},
+            {"name": "Bear"},
+            {"name": "Big Coulee"},
+            {"name": "Brazos", "ids": [545]},
+            {"name": "Californian"},
+            {"name": "Colorado", "ids": [415], "children": [
+              {"name": "Particulates", "ids": [416]}
+            ]},
+            {"name": "Connecticut"},
+            {"name": "Copper", "ids": [510]},
+            {"name": "Eel", "ids": [544]},
+            {"name": "Hudson", "ids": [461]},
+            {"name": "Illinois"},
+            {"name": "Mississippi", "ids": [210], "children": [
+              {"name": "Delta Sediments", "ids": [388]},
+              {"name": "High Flow", "ids": [212]},
+              {"name": "Loess", "ids": [389]},
+              {"name": "Low Flow", "ids": [211]},
+              {"name": "Particulates", "ids": [436]}
+            ]},
+            {"name": "Missouri"},
+            {"name": "Ohio"},
+            {"name": "Pee Dee", "ids": [462]},
+            {"name": "Rio Grande", "ids": [551]},
+            {"name": "Sheyenne"},
+            {"name": "Siever"},
+            {"name": "Snake"},
+            {"name": "Susquehanna", "ids": [463]},
+            {"name": "Waccamaw", "ids": [464]}
+          ]}
+        ]},
+        {"name": "Particulates", "ids": [455]},
+        {"name": "South America", "children": [
+          {"name": "Amazon", "ids": [209], "children": [
+            {"name": "Delta Sediments", "ids": [390]},
+            {"name": "Particulates", "ids": [411]}
+          ]},
+          {"name": "Apure", "ids": [691]},
+          {"name": "Caroni"},
+          {"name": "Madeira"},
+          {"name": "Magdalena", "children": [
+            {"name": "Particulates", "ids": [433]}
+          ]},
+          {"name": "Mamore"},
+          {"name": "Orinoco", "ids": [445], "children": [
+            {"name": "Particulates", "ids": [446]}
+          ]},
+          {"name": "Parana", "ids": [447], "children": [
+            {"name": "Particulates", "ids": [448]}
+          ]},
+          {"name": "Parguaza", "ids": [692]},
+          {"name": "Rio Beni"},
+          {"name": "Rio Negro", "ids": [690]},
+          {"name": "Sao Francisco", "ids": [559]},
+          {"name": "Solimoes", "ids": [689]},
+          {"name": "Tapajos", "ids": [493]},
+          {"name": "Tocantins", "ids": [491]},
+          {"name": "Trompetas"},
+          {"name": "Xingu", "ids": [492]}
+        ]}
+      ]},
+      {"name": "Seawater", "ids": [6], "children": [
+        {"name": "Atlantic", "ids": [682]},
+        {"name": "Deep water", "ids": [44], "children": [
+          {"name": "Antarctic"},
+          {"name": "Atlantic", "children": [
+            {"name": "Mid-Atlantic Ridge", "ids": [578]},
+            {"name": "North", "ids": [325]}
+          ]},
+          {"name": "Indian"},
+          {"name": "Pacific", "ids": [221], "children": [
+            {"name": "21¿N EPR", "ids": [569]},
+            {"name": "41¿N Gorda Ridge", "ids": [572]},
+            {"name": "9¿N EPR", "ids": [570]},
+            {"name": "Gulf of California", "ids": [571]},
+            {"name": "Juan de Fuca Ridge", "children": [
+              {"name": "Axial Seamount", "ids": [576]},
+              {"name": "Endeavour", "ids": [577]},
+              {"name": "Megaplume", "ids": [575]},
+              {"name": "South", "ids": [574]}
+            ]},
+            {"name": "North", "ids": [327]}
+          ]}
+        ]},
+        {"name": "Hydrothermal Vents", "ids": [216], "children": [
+          {"name": "Pacific Ocean", "children": [
+            {"name": "21¿N EPR", "ids": [485]},
+            {"name": "Galapagos", "ids": [486]}
+          ]}
+        ]},
+        {"name": "Ordovician", "children": [
+          {"name": "Arenig-Llanvirn", "children": [
+            {"name": "Conodont Apatite"}
+          ]},
+          {"name": "Ashgill", "children": [
+            {"name": "Conodont Apatite"}
+          ]},
+          {"name": "Llandeilo-Caradoc", "children": [
+            {"name": "Conodont Apatite"}
+          ]},
+          {"name": "Tremadoc", "children": [
+            {"name": "Conodont Apatite"}
+          ]}
+        ]},
+        {"name": "Pacific", "ids": [387]},
+        {"name": "Silurian", "children": [
+          {"name": "Conodont Apatite"}
+        ]},
+        {"name": "Surface water", "ids": [43], "children": [
+          {"name": "Atlantic", "children": [
+            {"name": "North", "ids": [323]}
+          ]},
+          {"name": "Pacific", "ids": [328], "children": [
+            {"name": "South", "ids": [683]}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"name": "Solid Earth", "ids": [8], "children": [
+      {"name": "Core", "ids": [34]},
+      {"name": "Silicate Earth", "ids": [9], "children": [
+        {"name": "Continental Crust", "ids": [10], "children": [
+          {"name": "Arcs", "children": [
+            {"name": "Continental Arcs", "ids": [79], "children": [
+              {"name": "Andes", "children": [
+                {"name": "Andesites", "ids": [672]},
+                {"name": "Basalts", "ids": [1054]}
+              ]},
+              {"name": "Andesite", "ids": [1037]},
+              {"name": "Basalt", "ids": [1031]},
+              {"name": "Boninites", "ids": [1038]},
+              {"name": "Cascades", "children": [
+                {"name": "Basalts", "ids": [1056]}
+              ]},
+              {"name": "Central American", "children": [
+                {"name": "Basalts", "ids": [1058]}
+              ]},
+              {"name": "Granites", "children": [
+                {"name": "PRB", "ids": [1026]}
+              ]},
+              {"name": "Talkeetna", "children": [
+                {"name": "Plutonic Rocks", "ids": [1068]}
+              ]}
+            ]},
+            {"name": "Island Arcs", "ids": [47], "children": [
+              {"name": "Aleutian", "children": [
+                {"name": "Basalts", "ids": [1052]}
+              ]},
+              {"name": "Aleutian Arc", "children": [
+                {"name": "Andesites", "ids": [668]}
+              ]},
+              {"name": "Andesite", "ids": [1030]},
+              {"name": "Granites"},
+              {"name": "Greater Antilles", "children": [
+                {"name": "Basalt", "ids": [1060]}
+              ]},
+              {"name": "Honshu", "children": [
+                {"name": "Basalt", "ids": [1062]}
+              ]},
+              {"name": "IAB", "ids": [1028]},
+              {"name": "Kamchatka", "children": [
+                {"name": "Basalt", "ids": [1064]}
+              ]},
+              {"name": "Kermadec", "children": [
+                {"name": "Basalts", "ids": [1040]}
+              ]},
+              {"name": "Lesser Antilles", "children": [
+                {"name": "Basalts", "ids": [1042]}
+              ]},
+              {"name": "Luzon", "children": [
+                {"name": "Basalt", "ids": [1066]}
+              ]},
+              {"name": "Marianas", "children": [
+                {"name": "Basalt", "ids": [1044]}
+              ]},
+              {"name": "New Hebrides", "ids": [1045], "children": [
+                {"name": "Basalts"}
+              ]},
+              {"name": "Scotia", "children": [
+                {"name": "Basalts", "ids": [1048]}
+              ]},
+              {"name": "Tonga", "children": [
+                {"name": "Basalts", "ids": [1050]}
+              ]}
+            ]}
+          ]},
+          {"name": "Carbonatite", "ids": [1032]},
+          {"name": "China", "children": [
+            {"name": "Central East China", "ids": [104], "children": [
+              {"name": "Archean", "children": [
+                {"name": "Amphibolites", "ids": [116]},
+                {"name": "Arenaceous Rocks", "ids": [113]},
+                {"name": "Carbonates", "ids": [115]},
+                {"name": "Granites", "ids": [123]},
+                {"name": "Granulites", "children": [
+                  {"name": "Felsic", "ids": [121]},
+                  {"name": "Intermediate", "ids": [120]},
+                  {"name": "Mafic", "ids": [119]}
+                ]},
+                {"name": "Metafelsic Volcanics", "ids": [117]},
+                {"name": "Pelites", "ids": [114]},
+                {"name": "Tonalites", "ids": [122]}
+              ]},
+              {"name": "Post Archean", "children": [
+                {"name": "Arenaceous Rocks", "ids": [124]},
+                {"name": "Carbonates", "ids": [126]},
+                {"name": "Diorite", "ids": [131]},
+                {"name": "Granites", "ids": [133]},
+                {"name": "Mafic Instrusions", "ids": [130]},
+                {"name": "Pelites", "ids": [125]},
+                {"name": "Tonalites", "ids": [132]},
+                {"name": "Volcanics", "children": [
+                  {"name": "Felsic", "ids": [129]},
+                  {"name": "Mafic", "ids": [128]}
+                ]}
+              ]}
+            ]},
+            {"name": "East China", "ids": [105]}
+          ]},
+          {"name": "Cratons", "ids": [60], "children": [
+            {"name": "Archean", "ids": [61], "children": [
+              {"name": "Granulites", "children": [
+                {"name": "Felsic", "ids": [66]},
+                {"name": "Intermediate", "ids": [65]},
+                {"name": "Mafic", "ids": [64]}
+              ]}
+            ]},
+            {"name": "China", "children": [
+              {"name": "North China Craton", "children": [
+                {"name": "Interior", "ids": [101]},
+                {"name": "South Margin", "ids": [102]}
+              ]},
+              {"name": "Yangtze Craton", "ids": [103]}
+            ]},
+            {"name": "Kimberlite", "ids": [1033]},
+            {"name": "Orangeite", "ids": [1034]},
+            {"name": "Post-Archean", "ids": [62], "children": [
+              {"name": "Granulites", "children": [
+                {"name": "Felsic", "ids": [69]},
+                {"name": "Intermediate", "ids": [68]},
+                {"name": "Mafic", "ids": [67]}
+              ]}
+            ]},
+            {"name": "Xenoliths", "children": [
+              {"name": "Granulites", "ids": [75], "children": [
+                {"name": "Intermediate", "ids": [71]},
+                {"name": "Mafic", "ids": [70]},
+                {"name": "Metapelitic", "ids": [72]}
+              ]}
+            ]}
+          ]},
+          {"name": "Greywackes", "ids": [395]},
+          {"name": "Lower Crust", "ids": [13], "children": [
+            {"name": "Archean", "ids": [670]},
+            {"name": "Australia", "children": [
+              {"name": "North Queensland", "ids": [380]}
+            ]},
+            {"name": "China", "children": [
+              {"name": "Central East China", "ids": [138]},
+              {"name": "East China"}
+            ]},
+            {"name": "Continental Arcs", "ids": [88]},
+            {"name": "Cratons", "ids": [84], "children": [
+              {"name": "Archean", "children": [
+                {"name": "Granulites", "ids": [383]}
+              ]},
+              {"name": "China", "children": [
+                {"name": "North China Craton", "children": [
+                  {"name": "Interior", "ids": [169]},
+                  {"name": "South Margin", "ids": [170]}
+                ]},
+                {"name": "Yangtze Craton", "ids": [171]}
+              ]},
+              {"name": "Post-Archean", "children": [
+                {"name": "Granulites", "ids": [384]}
+              ]}
+            ]},
+            {"name": "Diorites"},
+            {"name": "Granites", "ids": [469]},
+            {"name": "Orogens", "children": [
+              {"name": "China", "children": [
+                {"name": "Qinling Belt", "children": [
+                  {"name": "North", "ids": [152]},
+                  {"name": "South"}
+                ]}
+              ]},
+              {"name": "Mesozoic & Cenozoic", "ids": [87]},
+              {"name": "Paleozoic", "ids": [86]}
+            ]},
+            {"name": "Rifts", "children": [
+              {"name": "Active Rifts", "ids": [91]},
+              {"name": "Mesozoic & Cenozoic", "ids": [92]},
+              {"name": "Rifted Margins", "ids": [90]}
+            ]},
+            {"name": "USA", "children": [
+              {"name": "Arizona", "ids": [685]}
+            ]}
+          ]},
+          {"name": "Middle Crust", "ids": [12], "children": [
+            {"name": "China", "children": [
+              {"name": "Central East China", "ids": [135]},
+              {"name": "East China"}
+            ]},
+            {"name": "Cratons", "children": [
+              {"name": "Archean", "children": [
+                {"name": "Amphibolites", "ids": [674]}
+              ]},
+              {"name": "China", "children": [
+                {"name": "North China Craton", "children": [
+                  {"name": "Interior", "ids": [165]},
+                  {"name": "South Margin", "ids": [166]}
+                ]},
+                {"name": "Yangtze Craton", "ids": [163]}
+              ]}
+            ]},
+            {"name": "Orogens", "children": [
+              {"name": "China", "children": [
+                {"name": "Qinling Belt", "children": [
+                  {"name": "North", "ids": [156]},
+                  {"name": "South", "ids": [157]}
+                ]}
+              ]}
+            ]}
+          ]},
+          {"name": "Orogens", "children": [
+            {"name": "China", "children": [
+              {"name": "Qinling Belt", "children": [
+                {"name": "North", "ids": [109]},
+                {"name": "South", "ids": [110]}
+              ]}
+            ]},
+            {"name": "Mesozoic & Cenozoic", "ids": [78]},
+            {"name": "Paleozoic", "ids": [77]}
+          ]},
+          {"name": "Precambrian", "children": [
+            {"name": "Granulites", "ids": [176], "children": [
+              {"name": "Basic", "ids": [178]},
+              {"name": "Intermediate", "ids": [179]},
+              {"name": "Silicic", "ids": [180]},
+              {"name": "Ultrabasic", "ids": [177]}
+            ]}
+          ]},
+          {"name": "Rifts", "children": [
+            {"name": "Active Rifts", "ids": [82]},
+            {"name": "Mesozoic & Cenozoic", "ids": [83]},
+            {"name": "Rifted Margins", "ids": [81]}
+          ]},
+          {"name": "Tonalites", "ids": [394]},
+          {"name": "Upper Crust", "ids": [11], "children": [
+            {"name": "Archean", "children": [
+              {"name": "Early", "ids": [332], "children": [
+                {"name": "Andesites", "ids": [350]},
+                {"name": "Basalts", "ids": [357]},
+                {"name": "Felsic Volcanics", "ids": [343]},
+                {"name": "Graywackes", "ids": [365]}
+              ]},
+              {"name": "Granites", "ids": [340]},
+              {"name": "Komatiites", "ids": [364]},
+              {"name": "Late", "ids": [333], "children": [
+                {"name": "Andesites", "ids": [351]},
+                {"name": "Basalts", "ids": [358]},
+                {"name": "Felsic Volcanics", "ids": [344]},
+                {"name": "Graywackes", "ids": [366]}
+              ]},
+              {"name": "Tonalites", "ids": [337]}
+            ]},
+            {"name": "China", "children": [
+              {"name": "Central East China", "ids": [141]},
+              {"name": "East China"}
+            ]},
+            {"name": "Cratons", "children": [
+              {"name": "Archean", "ids": [94], "children": [
+                {"name": "Sandstones", "ids": [376]},
+                {"name": "Shales", "ids": [373]}
+              ]},
+              {"name": "Canadian", "children": [
+                {"name": "Archean", "ids": [669]},
+                {"name": "Carbonates", "ids": [483]},
+                {"name": "Precambrian", "ids": [175]}
+              ]},
+              {"name": "China", "children": [
+                {"name": "North China Craton", "children": [
+                  {"name": "Interior", "ids": [160]},
+                  {"name": "South Margin", "ids": [161]}
+                ]},
+                {"name": "Yangtze Craton", "ids": [172]}
+              ]},
+              {"name": "North America", "children": [
+                {"name": "NASC", "ids": [842]}
+              ]},
+              {"name": "Phanerozoic", "children": [
+                {"name": "Sandstones", "ids": [378]},
+                {"name": "Shales", "ids": [375]}
+              ]},
+              {"name": "Proterozoic", "children": [
+                {"name": "Sandstones", "ids": [377]},
+                {"name": "Shales", "ids": [374]}
+              ]}
+            ]},
+            {"name": "Gabbros", "ids": [474]},
+            {"name": "Granodiorites", "ids": [472]},
+            {"name": "Metamorphic Rocks", "ids": [475]},
+            {"name": "Orogens", "children": [
+              {"name": "China", "children": [
+                {"name": "Qinling Belt", "children": [
+                  {"name": "North", "ids": [148]},
+                  {"name": "South", "ids": [149]}
+                ]}
+              ]}
+            ]},
+            {"name": "Phanerozoic", "children": [
+              {"name": "Early", "ids": [334], "children": [
+                {"name": "Andesites", "ids": [352]},
+                {"name": "Basalts", "ids": [359]},
+                {"name": "Felsic Volcanics", "ids": [345]},
+                {"name": "Graywackes", "ids": [367]}
+              ]},
+              {"name": "Flood Basalts", "ids": [1035]},
+              {"name": "Granites", "ids": [341]},
+              {"name": "Late", "ids": [336], "children": [
+                {"name": "Andesites", "ids": [354]},
+                {"name": "Basalts", "ids": [361]},
+                {"name": "Felsic Volcanics", "ids": [347]}
+              ]},
+              {"name": "Middle", "ids": [335], "children": [
+                {"name": "Andesites", "ids": [353]},
+                {"name": "Basalts", "ids": [360]},
+                {"name": "Felsic Volcanics", "ids": [346]},
+                {"name": "Graywackes", "ids": [368]}
+              ]},
+              {"name": "Tonalites", "ids": [338]}
+            ]},
+            {"name": "Proterozoic", "children": [
+              {"name": "Australia", "children": [
+                {"name": "Granite", "ids": [1027]},
+                {"name": "PAAS"},
+                {"name": "test"}
+              ]},
+              {"name": "Granites", "ids": [342]},
+              {"name": "Mesozoic & Cenozoic", "ids": [331], "children": [
+                {"name": "Andesites", "ids": [356]},
+                {"name": "Basalts", "ids": [363]},
+                {"name": "Felsic Volcanics", "ids": [349]},
+                {"name": "Graywackes", "ids": [370]}
+              ]},
+              {"name": "Paleozoic", "ids": [330], "children": [
+                {"name": "Andesites", "ids": [355]},
+                {"name": "Basalts", "ids": [362]},
+                {"name": "Felsic Volcanics", "ids": [348]},
+                {"name": "Graywackes", "ids": [369]}
+              ]},
+              {"name": "Tonalites", "ids": [339]}
+            ]},
+            {"name": "Sediments", "ids": [471]},
+            {"name": "Tonalites", "ids": [473]}
+          ]}
+        ]},
+        {"name": "Igneous Rocks", "ids": [841], "children": [
+          {"name": "Basic Rocks", "children": [
+            {"name": "Basalts", "ids": [820]},
+            {"name": "Diabases", "ids": [819]},
+            {"name": "Dolerites", "ids": [818]},
+            {"name": "Gabbros", "ids": [816]},
+            {"name": "Norites", "ids": [817]},
+            {"name": "Tholeiites", "ids": [821]}
+          ]},
+          {"name": "Intermediate Alkaline Rocks", "children": [
+            {"name": "Hawaiites", "ids": [815]},
+            {"name": "Latites", "ids": [811]},
+            {"name": "Monzonites", "ids": [810]},
+            {"name": "Mugearites", "ids": [813]},
+            {"name": "Trachyandesites", "ids": [812]},
+            {"name": "Trachybasalts", "ids": [814]}
+          ]},
+          {"name": "Oversaturated Acid Rocks", "ids": [790], "children": [
+            {"name": "Ademellites", "ids": [803]},
+            {"name": "Andesites", "ids": [809]},
+            {"name": "Dacites", "ids": [806]},
+            {"name": "Diorites", "ids": [808]},
+            {"name": "Granites", "ids": [801]},
+            {"name": "Granodiorites", "ids": [804]},
+            {"name": "Rhyodacites", "ids": [805]},
+            {"name": "Rhyolites", "ids": [802]},
+            {"name": "Tonalites", "ids": [807]}
+          ]},
+          {"name": "Saturated Salic Rocks", "children": [
+            {"name": "Syenites", "ids": [799]},
+            {"name": "Trachytes", "ids": [800]}
+          ]},
+          {"name": "Ultrabasic Rocks", "children": [
+            {"name": "Anorthosites", "ids": [826]},
+            {"name": "Dunites", "ids": [832]},
+            {"name": "Harzburgites", "ids": [831]},
+            {"name": "Lherzolites", "ids": [829]},
+            {"name": "Peridotites", "ids": [830]},
+            {"name": "Pyroxenites", "ids": [828]},
+            {"name": "Websterites", "ids": [827]}
+          ]},
+          {"name": "Undersaturated Basic Rocks", "children": [
+            {"name": "Basanites", "ids": [822]},
+            {"name": "Nepheline Leucite Basalts", "ids": [823]},
+            {"name": "Nephelinites", "ids": [824]},
+            {"name": "Tephrites", "ids": [825]}
+          ]},
+          {"name": "Undersaturated Salic Rocks", "children": [
+            {"name": "Lujavrites", "ids": [798]},
+            {"name": "Nepheline Syenites", "ids": [795]},
+            {"name": "Phonolites", "ids": [797]},
+            {"name": "Tinguaites", "ids": [796]}
+          ]}
+        ]},
+        {"name": "Mantle", "ids": [29], "children": [
+          {"name": "Continental Mantle", "children": [
+            {"name": "Xenolites", "ids": [385], "children": [
+              {"name": "Garnet Peridotites", "ids": [686], "children": [
+                {"name": "South Africa", "ids": [687]}
+              ]},
+              {"name": "Spinel Peridotites", "ids": [386]}
+            ]}
+          ]},
+          {"name": "Depleted Mantle", "ids": [31], "children": [
+            {"name": "DMM", "ids": [851], "children": [
+              {"name": "CPX", "ids": [856]},
+              {"name": "D-DMM", "ids": [852]},
+              {"name": "E-DMM", "ids": [853]},
+              {"name": "Olivine", "ids": [854]},
+              {"name": "OPX", "ids": [855]},
+              {"name": "Spinel", "ids": [857]}
+            ]}
+          ]},
+          {"name": "Enriched Mantle", "children": [
+            {"name": "EMI"},
+            {"name": "EMII"},
+            {"name": "FOZO"},
+            {"name": "HIMU"}
+          ]},
+          {"name": "LOSIMAG", "ids": [1023]},
+          {"name": "Periodotite Massifs", "ids": [478], "children": [
+            {"name": "Spinel Lherzolites", "children": [
+              {"name": "Baldissero", "ids": [481]},
+              {"name": "Balmuccia", "ids": [480]}
+            ]}
+          ]},
+          {"name": "Primitive Mantle", "ids": [30]},
+          {"name": "Pyrolites", "ids": [482]},
+          {"name": "Xenoliths", "ids": [1069], "children": [
+            {"name": "Continental Arc", "ids": [1074], "children": [
+              {"name": "Peridotite"}
+            ]},
+            {"name": "Continental Intraplate", "ids": [1073], "children": [
+              {"name": "Peridotite", "ids": [1079]}
+            ]},
+            {"name": "Continental Rifts", "ids": [1072], "children": [
+              {"name": "Peridotite"}
+            ]},
+            {"name": "Cratonic", "ids": [1075], "children": [
+              {"name": "Peridotite", "ids": [1081]}
+            ]},
+            {"name": "Ocean Arc", "ids": [1071], "children": [
+              {"name": "Peridotite"}
+            ]},
+            {"name": "Ocean Islands", "ids": [1070], "children": [
+              {"name": "Peridotite", "ids": [1076]}
+            ]}
+          ]}
+        ]},
+        {"name": "Oceanic Crust", "ids": [14], "children": [
+          {"name": "Mafic Crust", "children": [
+            {"name": "Altered MORB"},
+            {"name": "Fresh MORB", "ids": [28], "children": [
+              {"name": "Atlantic Ocean", "ids": [95], "children": [
+                {"name": "AII Fracture Zone", "ids": [681]},
+                {"name": "Basaltic Glass"}
+              ]},
+              {"name": "Basaltic Glass", "ids": [899]},
+              {"name": "Caribbean Ocean", "children": [
+                {"name": "Basaltic Glass"}
+              ]},
+              {"name": "D-MORB", "ids": [846], "children": [
+                {"name": "Extreme", "ids": [847]}
+              ]},
+              {"name": "E-MORB", "ids": [680]},
+              {"name": "Indian Ocean", "ids": [96], "children": [
+                {"name": "Basaltic Glass"}
+              ]},
+              {"name": "N-MORB", "ids": [679]},
+              {"name": "Pacific Ocean", "ids": [97], "children": [
+                {"name": "Basaltic Glass"}
+              ]},
+              {"name": "T-MORB", "ids": [1036]}
+            ]},
+            {"name": "Hydrothermal Systems", "children": [
+              {"name": "Atlantic", "ids": [699]},
+              {"name": "Pacific", "ids": [698]}
+            ]},
+            {"name": "Komatiites", "ids": [688]},
+            {"name": "Mature Oceanic Crust", "ids": [21], "children": [
+              {"name": "BABB", "ids": [1029]},
+              {"name": "Cumalate Pyroxenites"},
+              {"name": "Dike Section", "ids": [24], "children": [
+                {"name": "Site 504B", "children": [
+                  {"name": "Lower", "ids": [401]},
+                  {"name": "Upper", "ids": [400]}
+                ]}
+              ]},
+              {"name": "Extrusive Section", "ids": [22], "children": [
+                {"name": "Atlantic", "ids": [222], "children": [
+                  {"name": "Site 417/418", "ids": [217], "children": [
+                    {"name": "Basalts", "ids": [487]},
+                    {"name": "Smectites & Palagonites", "ids": [488]}
+                  ]}
+                ]},
+                {"name": "Indian"},
+                {"name": "Pacific", "children": [
+                  {"name": "Site 504B", "children": [
+                    {"name": "Basaltic Glass", "ids": [203]},
+                    {"name": "Least-Altered Basalt", "ids": [202]},
+                    {"name": "Lower", "ids": [397]},
+                    {"name": "Upper", "ids": [396]}
+                  ]}
+                ]},
+                {"name": "Palagonites"}
+              ]},
+              {"name": "Gabbro Section", "ids": [25], "children": [
+                {"name": "Atlantic"},
+                {"name": "Indian", "children": [
+                  {"name": "Site 735", "ids": [204], "children": [
+                    {"name": "Altered Gabbro", "ids": [403]},
+                    {"name": "Gabbro", "ids": [402]},
+                    {"name": "Protolith", "ids": [205]}
+                  ]}
+                ]},
+                {"name": "Pacific"}
+              ]},
+              {"name": "Gabbronorites"},
+              {"name": "Transition Zone", "children": [
+                {"name": "Site 504B", "ids": [398]}
+              ]}
+            ]},
+            {"name": "Subducted Igneous Crust"}
+          ]},
+          {"name": "Marine Sediments", "ids": [15], "children": [
+            {"name": "Anoxic Coastal Sediments", "ids": [695]},
+            {"name": "Apatites", "ids": [580]},
+            {"name": "Carbonates"},
+            {"name": "Manganese Nodules", "ids": [696]},
+            {"name": "Marine Organisms", "ids": [833]},
+            {"name": "Pelagic Clay", "ids": [787]},
+            {"name": "Pelagic Oozes", "ids": [18]},
+            {"name": "Phosphorites", "ids": [579], "children": [
+              {"name": "Cambrian", "children": [
+                {"name": "Australia", "children": [
+                  {"name": "Georgina Basin", "children": [
+                    {"name": "Battle Creek Formation", "ids": [724]}
+                  ]}
+                ]},
+                {"name": "Kazakhstan", "children": [
+                  {"name": "Karatau", "ids": [726]}
+                ]}
+              ]},
+              {"name": "Cretaceous", "children": [
+                {"name": "Israel", "children": [
+                  {"name": "Hamakhtesh haQatan", "children": [
+                    {"name": "Mishash Formation", "ids": [744]}
+                  ]}
+                ]},
+                {"name": "Uzbekistan", "children": [
+                  {"name": "Kyzyl Kum", "ids": [746]}
+                ]}
+              ]},
+              {"name": "Devonian", "children": [
+                {"name": "Antarctica", "children": [
+                  {"name": "Pensacola Mountains", "children": [
+                    {"name": "Dover Sandstone", "ids": [734]}
+                  ]}
+                ]},
+                {"name": "Iran", "children": [
+                  {"name": "Alborz Mountains", "ids": [731]}
+                ]}
+              ]},
+              {"name": "Eocene", "children": [
+                {"name": "Morocco", "children": [
+                  {"name": "Oulad Abdoun Basin", "ids": [750]}
+                ]}
+              ]},
+              {"name": "Jurassic", "children": [
+                {"name": "Mexico", "children": [
+                  {"name": "Conception del Oro", "children": [
+                    {"name": "La Caja Formation", "ids": [743]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Miocene", "children": [
+                {"name": "USA", "children": [
+                  {"name": "California", "children": [
+                    {"name": "Monterey Formation", "ids": [753]}
+                  ]},
+                  {"name": "North Carolina", "children": [
+                    {"name": "Pungo River Formation", "ids": [756]}
+                  ]},
+                  {"name": "South Carolina", "children": [
+                    {"name": "Inner Blake Plateau", "ids": [836]},
+                    {"name": "Northern Blake Plateau", "ids": [835]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Mississippian", "children": [
+                {"name": "USA", "children": [
+                  {"name": "Alaska", "children": [
+                    {"name": "Slope Lisbourne Group", "ids": [737]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Ordovicium", "children": [
+                {"name": "USA", "children": [
+                  {"name": "Tennessee", "children": [
+                    {"name": "Brown Rock", "ids": [729]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Permian", "children": [
+                {"name": "USA", "children": [
+                  {"name": "Rocky Mountains", "children": [
+                    {"name": "Phosphoria Formation", "ids": [740], "children": [
+                      {"name": "Mead Peak Member", "ids": [763]},
+                      {"name": "Retort Member", "ids": [762]}
+                    ]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Pliocene", "children": [
+                {"name": "USA", "children": [
+                  {"name": "Florida", "children": [
+                    {"name": "Bone Valley Formation", "ids": [759]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Pre-Cambrian", "children": [
+                {"name": "Brazil", "children": [
+                  {"name": "Minas Geraes", "children": [
+                    {"name": "Bambui Group", "ids": [721]}
+                  ]}
+                ]},
+                {"name": "Siberia", "children": [
+                  {"name": "Belkinsk Akai Sayan", "ids": [718]},
+                  {"name": "Tamalyk Krasnoyarsk", "ids": [717]}
+                ]}
+              ]}
+            ]},
+            {"name": "Shales", "ids": [581]},
+            {"name": "Subducted Sediment", "ids": [19], "children": [
+              {"name": "Atlantic", "children": [
+                {"name": "Antilles Trench", "ids": [241], "children": [
+                  {"name": "North", "ids": [316]},
+                  {"name": "Site 543", "children": [
+                    {"name": "Ferruginous Clay", "ids": [297]},
+                    {"name": "Radiolarian Clay", "ids": [295]},
+                    {"name": "Terrigenous Sediments", "ids": [318]},
+                    {"name": "Zeolite Clay", "ids": [296]}
+                  ]},
+                  {"name": "South", "ids": [317]}
+                ]},
+                {"name": "South Sandwich Trench", "ids": [240], "children": [
+                  {"name": "Site 701", "children": [
+                    {"name": "Diatom Oozes & Clay", "ids": [298]}
+                  ]}
+                ]}
+              ]},
+              {"name": "Indian", "children": [
+                {"name": "Andaman Trench", "ids": [306]},
+                {"name": "East Sunda Trench", "ids": [239], "children": [
+                  {"name": "Site 765", "children": [
+                    {"name": "Carbonate Turbidites", "ids": [272]},
+                    {"name": "Pelagic Clay", "ids": [303]},
+                    {"name": "Radiolarian Clay", "ids": [302]}
+                  ]}
+                ]},
+                {"name": "Java Trench", "ids": [238], "children": [
+                  {"name": "Site 211", "children": [
+                    {"name": "Pelagic Clay", "ids": [270]},
+                    {"name": "Radiolarian Clay", "ids": [267]},
+                    {"name": "Turbidites", "ids": [269]}
+                  ]},
+                  {"name": "Site 261", "children": [
+                    {"name": "Pelagic Clay", "ids": [271]},
+                    {"name": "Radiolarian Clay", "ids": [268]}
+                  ]},
+                  {"name": "Site 262", "children": [
+                    {"name": "Terrigenous Sediments", "ids": [321]}
+                  ]}
+                ]},
+                {"name": "Makran Trench", "ids": [307]},
+                {"name": "Sumatra Trench", "ids": [305]}
+              ]},
+              {"name": "Modified Subducted Sediments"},
+              {"name": "Pacific", "ids": [230], "children": [
+                {"name": "Alaska Trench", "ids": [313], "children": [
+                  {"name": "Site 178", "children": [
+                    {"name": "Turbidites", "ids": [288]}
+                  ]}
+                ]},
+                {"name": "Aleutian Trench", "ids": [235], "children": [
+                  {"name": "Site 183", "children": [
+                    {"name": "Clastic Turbidites", "ids": [287]},
+                    {"name": "Diatome Ooze", "ids": [285]},
+                    {"name": "Green Clay", "ids": [286]}
+                  ]}
+                ]},
+                {"name": "Cascadia Trench", "ids": [314]},
+                {"name": "Central America Trench", "ids": [237], "children": [
+                  {"name": "Site 495", "children": [
+                    {"name": "Carbonate", "ids": [292]},
+                    {"name": "Diatome Mud", "ids": [291]}
+                  ]}
+                ]},
+                {"name": "Colombia Trench", "ids": [315], "children": [
+                  {"name": "Site 504", "children": [
+                    {"name": "Silicified Limestone", "ids": [294]}
+                  ]}
+                ]},
+                {"name": "Izu-Bonin Trench", "ids": [310]},
+                {"name": "Japan Trench", "ids": [311]},
+                {"name": "Kamchatka Trench", "ids": [312]},
+                {"name": "Kerm Trench", "ids": [304]},
+                {"name": "Kuriles Trench", "ids": [234], "children": [
+                  {"name": "Site 579", "children": [
+                    {"name": "Diatome Clay", "ids": [282]}
+                  ]},
+                  {"name": "Site 581", "children": [
+                    {"name": "Interlayerd Clay & Chert", "ids": [284]},
+                    {"name": "Pelagic Clay", "ids": [283]}
+                  ]}
+                ]},
+                {"name": "Marianas Trench", "ids": [233], "children": [
+                  {"name": "Site 800", "ids": [247], "children": [
+                    {"name": "Chert", "ids": [278]},
+                    {"name": "Interlayered Chert & Limestone", "ids": [279]},
+                    {"name": "Pelagic Clay", "ids": [277]},
+                    {"name": "Radiolarites", "ids": [281]},
+                    {"name": "Volcaniclastic Turbidites", "ids": [280]}
+                  ]},
+                  {"name": "Site 801", "ids": [248], "children": [
+                    {"name": "Chert", "ids": [274]},
+                    {"name": "Pelagic Clay", "ids": [273]},
+                    {"name": "Radiolarites", "ids": [276]},
+                    {"name": "Volcaniclastic Turbidites", "ids": [275]}
+                  ]}
+                ]},
+                {"name": "Mexico Trench", "ids": [236], "children": [
+                  {"name": "Site 487", "children": [
+                    {"name": "Brown Clay", "ids": [290]},
+                    {"name": "Silty Mud", "ids": [289]}
+                  ]}
+                ]},
+                {"name": "Nankai Trench", "ids": [299], "children": [
+                  {"name": "Site 808", "children": [
+                    {"name": "Pelagic Clay", "ids": [301]}
+                  ]}
+                ]},
+                {"name": "Peru Trench", "ids": [255], "children": [
+                  {"name": "Site 320", "children": [
+                    {"name": "Nanno Ooze", "ids": [293]}
+                  ]}
+                ]},
+                {"name": "Philip Trench", "ids": [308]},
+                {"name": "Ryuku Trench", "ids": [309]},
+                {"name": "Tonga Trench", "ids": [231], "children": [
+                  {"name": "Site 595/596", "children": [
+                    {"name": "Brown Clay", "ids": [260]},
+                    {"name": "Hydrothermal Sediment", "ids": [263]},
+                    {"name": "Interlayered Clay & Chert", "ids": [262]},
+                    {"name": "Metalliferous Clay", "ids": [261]},
+                    {"name": "Red Clay", "ids": [319]}
+                  ]}
+                ]},
+                {"name": "Vanuatu Trench", "ids": [232], "children": [
+                  {"name": "Site 286", "children": [
+                    {"name": "Ashy Clay", "ids": [264]},
+                    {"name": "Nano Ooze", "ids": [265]},
+                    {"name": "Volcaniclastic Sediment", "ids": [266]}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"name": "Volcaniclastic Sediments"}
+          ]},
+          {"name": "Oceanic Plateaus", "ids": [46]},
+          {"name": "OIB", "ids": [45], "children": [
+            {"name": "Pacific", "children": [
+              {"name": "Hawaii", "children": [
+                {"name": "Kilauea", "children": [
+                  {"name": "Palagonitized Rind"},
+                  {"name": "Volcanic Glass"}
+                ]}
+              ]}
+            ]}
+          ]},
+          {"name": "Ophiolites", "children": [
+            {"name": "Dike Section", "children": [
+              {"name": "Troodos", "children": [
+                {"name": "Lower", "ids": [194]},
+                {"name": "Mineralized", "ids": [195]},
+                {"name": "Upper", "ids": [193]}
+              ]}
+            ]},
+            {"name": "Extrusive Section", "children": [
+              {"name": "Troodos", "ids": [187], "children": [
+                {"name": "Basal", "ids": [192]},
+                {"name": "Upper", "ids": [191]}
+              ]}
+            ]},
+            {"name": "Gabbro Section", "children": [
+              {"name": "Gabal Gerf"},
+              {"name": "Troodos", "children": [
+                {"name": "Altered", "ids": [198]},
+                {"name": "Lower", "ids": [197]},
+                {"name": "Upper", "ids": [196]}
+              ]}
+            ]},
+            {"name": "Oman", "ids": [404]},
+            {"name": "Periodotite Section", "ids": [186], "children": [
+              {"name": "Troodos", "children": [
+                {"name": "Websterites", "ids": [199]}
+              ]}
+            ]},
+            {"name": "Transition Zone"},
+            {"name": "Troodos", "ids": [200]}
+          ]}
+        ]}
+      ]}
+    ]}
+  ]},
+  {"name": "Moon", "ids": [35], "children": [
+    {"name": "Apollo 11", "children": [
+      {"name": "Anorthosites", "ids": [476]},
+      {"name": "Breccias", "ids": [409]},
+      {"name": "Crystalline Rocks", "ids": [406], "children": [
+        {"name": "Group 1", "ids": [407]},
+        {"name": "Group 2", "ids": [408]}
+      ]},
+      {"name": "Soil", "ids": [410]}
+    ]},
+    {"name": "Mantle", "ids": [1007]}
+  ]},
+  {"name": "Solar System", "ids": [40], "children": [
+    {"name": "Asteroids", "children": [
+      {"name": "Vesta", "ids": [985]}
+    ]},
+    {"name": "Comets", "children": [
+      {"name": "Halley", "ids": [56], "children": [
+        {"name": "Coma"},
+        {"name": "Nucleus"},
+        {"name": "Tail", "ids": [1022]}
+      ]}
+    ]},
+    {"name": "IDP", "ids": [1016], "children": [
+      {"name": "Coarse IDP", "ids": [1019]},
+      {"name": "CP-IDP", "ids": [1017]},
+      {"name": "CS-IDP", "ids": [1018]}
+    ]},
+    {"name": "ISM", "ids": [966]},
+    {"name": "Meteorites", "children": [
+      {"name": "Iron Meteorites", "children": [
+        {"name": "Bennett Co.", "ids": [1002]},
+        {"name": "Chemical", "children": [
+          {"name": "IAB Meteorites", "ids": [652]},
+          {"name": "IC Meteorites"},
+          {"name": "IIAB Meteorites", "ids": [654]},
+          {"name": "IIC Meteorites"},
+          {"name": "IID Meteorites"},
+          {"name": "IIE Meteorites"},
+          {"name": "IIF Meteorites"},
+          {"name": "IIG Meteorites"},
+          {"name": "IIIAB Meteorites", "ids": [660]},
+          {"name": "IIICD Meteorites"},
+          {"name": "IIIE Meteorites"},
+          {"name": "IIIF Meteorites"},
+          {"name": "IVA Meteorites", "ids": [664]},
+          {"name": "IVB Meteorites", "ids": [665]}
+        ]},
+        {"name": "Duel Hill-1854", "ids": [1005]},
+        {"name": "Lombard", "ids": [1003]},
+        {"name": "Mt. Edith", "ids": [1004]},
+        {"name": "Structural", "children": [
+          {"name": "Ataxites"},
+          {"name": "Hexahedrites"},
+          {"name": "Octahedrites"}
+        ]},
+        {"name": "Tlacotopec", "ids": [1006]}
+      ]},
+      {"name": "Stony Iron Meteorites", "children": [
+        {"name": "Mesosiderites"},
+        {"name": "Pallasites", "children": [
+          {"name": "Eagle Station"},
+          {"name": "Main"},
+          {"name": "Olivine", "ids": [760]},
+          {"name": "Pyroxene"}
+        ]}
+      ]},
+      {"name": "Stony Meteorites", "ids": [587], "children": [
+        {"name": "Achondrites", "children": [
+          {"name": "Asteroidal", "children": [
+            {"name": "Angrites", "children": [
+              {"name": "Angra dos Reis", "ids": [785]}
+            ]},
+            {"name": "Aubrites", "children": [
+              {"name": "Pesyanoe", "ids": [786]}
+            ]}
+          ]},
+          {"name": "Differentiated", "children": [
+            {"name": "Angrites", "children": [
+              {"name": "Angra Dos Reis", "ids": [931]},
+              {"name": "D'Orbigny", "ids": [933]},
+              {"name": "LEW 87051", "ids": [932]}
+            ]},
+            {"name": "Aubrites", "children": [
+              {"name": "Aubres", "ids": [934]},
+              {"name": "Pena Blanca Spring", "ids": [935]},
+              {"name": "Shallowater", "ids": [936]}
+            ]},
+            {"name": "Brachinites", "children": [
+              {"name": "ALH 84025", "ids": [938]},
+              {"name": "Brachina", "ids": [937]}
+            ]},
+            {"name": "HED", "children": [
+              {"name": "Binda", "ids": [943]},
+              {"name": "Frankfort", "ids": [952]},
+              {"name": "Ibitira"},
+              {"name": "Johnstown", "ids": [947]},
+              {"name": "Kapoeta", "ids": [953]},
+              {"name": "Macibini", "ids": [948]},
+              {"name": "Malvern", "ids": [951]},
+              {"name": "Moore County"},
+              {"name": "Nuevo Laredo"},
+              {"name": "Petersburg", "ids": [949]},
+              {"name": "Serra De Mage", "ids": [944]},
+              {"name": "Shalka", "ids": [946]},
+              {"name": "Sioux County", "ids": [939]},
+              {"name": "Stannern", "ids": [941]},
+              {"name": "Y-74450", "ids": [950]}
+            ]},
+            {"name": "Itqiy"},
+            {"name": "Mesosiderite", "children": [
+              {"name": "Barea", "ids": [954]},
+              {"name": "Chaunskij", "ids": [958]},
+              {"name": "Estherville", "ids": [955]},
+              {"name": "Mincy", "ids": [956]},
+              {"name": "Veramin", "ids": [957]}
+            ]},
+            {"name": "NW Africa"},
+            {"name": "Urelites", "children": [
+              {"name": "ALHA 77257", "ids": [959]},
+              {"name": "ALHA 81101", "ids": [960]},
+              {"name": "EET 83309", "ids": [963]},
+              {"name": "Havero", "ids": [961]},
+              {"name": "META 78008", "ids": [962]}
+            ]}
+          ]},
+          {"name": "Lunar", "children": [
+            {"name": "Anorthosites", "children": [
+              {"name": "Fragmental Breccias"},
+              {"name": "Impact-Melt Breccias"},
+              {"name": "Regolith Breccias"}
+            ]},
+            {"name": "Mare Basalts"},
+            {"name": "Mare Gabbros"},
+            {"name": "Norites"}
+          ]},
+          {"name": "Martian", "children": [
+            {"name": "Chassignites", "children": [
+              {"name": "Chassigny", "ids": [604]}
+            ]},
+            {"name": "Nakhlites", "children": [
+              {"name": "Lafayette", "ids": [782]},
+              {"name": "Nakhla", "ids": [781]}
+            ]},
+            {"name": "Orthopyroxenites"},
+            {"name": "Shergottites", "children": [
+              {"name": "Basaltic"},
+              {"name": "Lherzolitic"},
+              {"name": "Shergotty", "ids": [783]},
+              {"name": "Transitional"},
+              {"name": "Zagami", "ids": [784]}
+            ]}
+          ]},
+          {"name": "Primitive", "children": [
+            {"name": "Acapulcoites", "ids": [597], "children": [
+              {"name": "ALHA77081", "ids": [921]},
+              {"name": "EET 84302", "ids": [922]}
+            ]},
+            {"name": "Brachinites"},
+            {"name": "IAB", "children": [
+              {"name": "Campo del Cielo", "ids": [927]},
+              {"name": "Landes", "ids": [928]},
+              {"name": "Udei Station", "ids": [926]}
+            ]},
+            {"name": "Lodranites", "children": [
+              {"name": "Gibson", "ids": [923]},
+              {"name": "MAC 88177", "ids": [924]},
+              {"name": "Y-791491", "ids": [925]}
+            ]},
+            {"name": "Ureilites", "ids": [596], "children": [
+              {"name": "Dyalpur", "ids": [766]},
+              {"name": "Goalpara", "ids": [603]},
+              {"name": "Havero", "ids": [767], "children": [
+                {"name": "Vein Metal", "ids": [768]}
+              ]},
+              {"name": "Kenna", "ids": [601], "children": [
+                {"name": "Vein Metal", "ids": [769]}
+              ]},
+              {"name": "Novo-Urei", "ids": [602]},
+              {"name": "Rock Metal", "ids": [765]},
+              {"name": "Vein Metal", "ids": [764]}
+            ]},
+            {"name": "Winonaites", "children": [
+              {"name": "Pontlyfni", "ids": [929]},
+              {"name": "Tierra Blanca", "ids": [930]}
+            ]},
+            {"name": "Zag (b)"}
+          ]},
+          {"name": "Uncategorized", "children": [
+            {"name": "IIE-Iron", "children": [
+              {"name": "Miles", "ids": [965]},
+              {"name": "Watson", "ids": [964]}
+            ]}
+          ]},
+          {"name": "Vesta", "children": [
+            {"name": "Diogenites"},
+            {"name": "Eucrites", "ids": [619], "children": [
+              {"name": "Bereba", "ids": [770]},
+              {"name": "Constantinople", "ids": [771]},
+              {"name": "Cumulate"},
+              {"name": "Ibitira", "ids": [942]},
+              {"name": "Jonzac", "ids": [772]},
+              {"name": "Juvinas", "ids": [773]},
+              {"name": "Main Series"},
+              {"name": "Moore County", "ids": [945]},
+              {"name": "Nuevo Laredo", "ids": [940]},
+              {"name": "Polymict"},
+              {"name": "Sera de Mage", "ids": [775]},
+              {"name": "Sioux County", "ids": [774]},
+              {"name": "Stannern", "ids": [621]}
+            ]},
+            {"name": "Howardites", "children": [
+              {"name": "Bialystok", "ids": [776]},
+              {"name": "Frankfort", "ids": [777]},
+              {"name": "Kapoeta", "ids": [778]},
+              {"name": "Molteno", "ids": [779]},
+              {"name": "Washougal", "ids": [780]}
+            ]}
+          ]}
+        ]},
+        {"name": "Chondrites", "children": [
+          {"name": "Carbonaceous Chondrites", "ids": [57], "children": [
+            {"name": "CB Chondrites"},
+            {"name": "CH Chondrites"},
+            {"name": "CI Chondrites", "ids": [49], "children": [
+              {"name": "Allende", "ids": [585], "children": [
+                {"name": "CAI Inclusions", "ids": [586], "children": [
+                  {"name": "Fractionated", "ids": [838]},
+                  {"name": "Unfractionated", "ids": [839]}
+                ]},
+                {"name": "Melitite Chondrules", "ids": [837]},
+                {"name": "Olivine Chondrules", "ids": [840]}
+              ]},
+              {"name": "Orgueil", "ids": [50]}
+            ]},
+            {"name": "CK Chondrites"},
+            {"name": "CM Chondrites", "ids": [607]},
+            {"name": "CO Chondrites", "ids": [609]},
+            {"name": "CR Chondrites"},
+            {"name": "CV Chondrites"}
+          ]},
+          {"name": "Enstatite Chondrites", "ids": [59], "children": [
+            {"name": "Qingzhen", "ids": [606]}
+          ]},
+          {"name": "Forsterite Chondrites"},
+          {"name": "Kakangariites"},
+          {"name": "Ordinary Chondrites", "ids": [58], "children": [
+            {"name": "CAI Inclusions", "ids": [583]},
+            {"name": "Chondrules", "ids": [582], "children": [
+              {"name": "Silicates", "ids": [761]}
+            ]},
+            {"name": "H Chondrites", "ids": [614]},
+            {"name": "L Chondrites", "ids": [615]},
+            {"name": "LL Chondrites", "ids": [605]},
+            {"name": "Type F Aggregates", "ids": [584]}
+          ]},
+          {"name": "Rumurutiites"}
+        ]}
+      ]}
+    ]},
+    {"name": "Planets", "ids": [54], "children": [
+      {"name": "Jupiter", "children": [
+        {"name": "Atmosphere", "ids": [1012]}
+      ]},
+      {"name": "Mars", "ids": [967], "children": [
+        {"name": "Atmosphere", "ids": [968]},
+        {"name": "SNC", "ids": [974], "children": [
+          {"name": "ALH 77005", "ids": [980]},
+          {"name": "ALH 84001", "ids": [981]},
+          {"name": "Chassigny", "ids": [978]},
+          {"name": "Nakhla", "ids": [977]},
+          {"name": "QUE 94201", "ids": [979]},
+          {"name": "Shergotty", "ids": [976]}
+        ]},
+        {"name": "Solid Mars", "ids": [969], "children": [
+          {"name": "Core", "ids": [975]},
+          {"name": "Crust", "children": [
+            {"name": "Rocks", "ids": [972]},
+            {"name": "Soil", "ids": [973]}
+          ]},
+          {"name": "Mantle", "ids": [970]}
+        ]}
+      ]},
+      {"name": "Mercury", "ids": [982], "children": [
+        {"name": "Atmosphere"},
+        {"name": "Core"},
+        {"name": "Crust", "children": [
+          {"name": "Silicates", "ids": [990]}
+        ]},
+        {"name": "Magma"},
+        {"name": "Mantle"}
+      ]},
+      {"name": "Neptune", "children": [
+        {"name": "Atmosphere", "ids": [1015]}
+      ]},
+      {"name": "Saturn", "children": [
+        {"name": "Atmosphere", "ids": [1013]}
+      ]},
+      {"name": "Uranus", "children": [
+        {"name": "Atmosphere", "ids": [1014]}
+      ]},
+      {"name": "Venus", "ids": [983], "children": [
+        {"name": "Atmosphere", "ids": [992]},
+        {"name": "Core", "ids": [1001]},
+        {"name": "Mantle", "ids": [1000]},
+        {"name": "Surface", "ids": [993], "children": [
+          {"name": "Leucitic Basalt", "ids": [995]},
+          {"name": "N-MORB", "ids": [998]},
+          {"name": "Tholeiitic Basalt"},
+          {"name": "Vega 2", "ids": [997]},
+          {"name": "Venera 13", "ids": [994]},
+          {"name": "Venera 14", "ids": [996]}
+        ]}
+      ]}
+    ]},
+    {"name": "Sun", "children": [
+      {"name": "Corona", "ids": [51]},
+      {"name": "Photosphere", "ids": [48]},
+      {"name": "Solar Wind", "ids": [477, 666]}
+    ]}
+  ]},
+  {"name": "Universe", "children": [
+    {"name": "Galaxies"},
+    {"name": "Stars"}
+  ]}
+]

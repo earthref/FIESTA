@@ -42,3 +42,8 @@ def karar_node():
 @pytest.fixture(scope="session")
 def cdr_node():
     return _node("cdr")
+
+
+@pytest.fixture(scope="session")
+def rd_node():
+    return _node("rd")

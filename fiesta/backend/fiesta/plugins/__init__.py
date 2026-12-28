@@ -139,7 +139,7 @@ def with_derived_values(node, docs: Iterable[dict]) -> Iterator[dict]:
     for doc in docs:
         if doc.get("type") in levels:
             for plugin, kinds in plugins:
-                derived = plugin.derive_values(node, doc["type"], doc.get("rows") or [])
+                derived = plugin.derive_doc_values(node, doc)
                 for name, values in derived.items():
                     kind = kinds.get(name)
                     if kind is None or not values:

@@ -256,6 +256,14 @@ class FiestaPlugin:
         (re)indexed; the contribution doc gets every record's values too."""
         return {}
 
+    def derive_doc_values(self, node: NodeConfig, doc: dict) -> dict[str, list]:
+        """`derive_values` for one record doc, given the whole doc: a plugin
+        whose values come from the record's contribution (its
+        `summary.contribution` block, e.g. the contribution's place in a
+        hierarchy) rather than from the record's rows overrides this. The
+        default passes the doc's rows to `derive_values`."""
+        return self.derive_values(node, doc["type"], doc.get("rows") or [])
+
     def search_levels(self, node: NodeConfig) -> list[SearchLevel]:
         """Extra top-level search tabs. Appended after the node's configured
         levels; the level's `table` should match the `type` of the docs this
