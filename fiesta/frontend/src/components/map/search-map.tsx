@@ -209,15 +209,15 @@ function ColorLegend({ scale, option }: { scale: ColorScale | null; option: MapC
 export type AreaRequest = { mode?: Mode; zoomTo?: boolean };
 
 /**
- * The Map tab (ported from osu-mgr.org's search map): every positioned
+ * The search's map (ported from osu-mgr.org's search map): every positioned
  * record at this level matching the search, on a globe, a Mercator map or a
  * globe over either pole, over Esri's Ocean basemap. With `editArea` (the
- * Geospatial filter modal's map) the area filter is a box that can be moved
+ * Geospatial filter's map, in its modal and on the Map tab alike, both the
+ * GeoFilterPanel since 2026-12-15) the area filter is a box that can be moved
  * and resized on the map, and the records it leaves out stay on the map in
- * grey; the Map tab only shows the search, an area included (2026-11-13).
- * Records on the Moon are on its map (the Earth / Moon buttons); the area is
- * on Earth. So are the filter's `plates`, which the modal's map outlines.
- * With a `tool` (the modal's Box / Lasso / Plates / Blocks, where it offers
+ * grey. Records on the Moon are on its map (the Earth / Moon buttons); the
+ * area is on Earth. So are the filter's `plates`, which the map outlines.
+ * With a `tool` (the filter's Box / Lasso / Plates / Blocks, where it offers
  * plates) the map does what it says: the box above; a lasso drawn by
  * dragging (replacing the last one, or added with Shift); or every plate, or
  * every craton, block and terrane, named on the map to click and select or
@@ -243,6 +243,7 @@ export function SearchMap({
   scope,
   tool,
   onRegionsChange,
+  preloadRegions = true,
 }: {
   level: SearchLevel;
   query: string;
@@ -271,6 +272,9 @@ export function SearchMap({
   tool?: GeoTool;
   /** The filter's plate, block and lasso codes, as picked or drawn on the map. */
   onRegionsChange?: (codes: string[]) => void;
+  /** With a tool, the plates and blocks load at once (the modal's), else
+   * when their tool is chosen (the Map tab's, which opens with the page). */
+  preloadRegions?: boolean;
 }) {
   // The view mode, remembered in this browser for every search map.
   const [mode, setMode] = useSavedMode("search-map-mode");
@@ -324,10 +328,16 @@ export function SearchMap({
   // The filter's plates outlined on its map (the modal's), in the node color.
   // Its cratons, blocks and terranes the same way.
   // Lassos the same way.
-  // With the filter's tools, both lists load with the modal, to be ready.
+  // With the filter's tools, both lists load with the modal, to be ready; on
+  // the Map tab, once their tool is chosen.
   const picking = editArea ? tool : undefined;
-  const plateList = usePlates(editArea && (plates.some(isPlate) || picking !== undefined));
-  const provinceList = useProvinces(editArea && (plates.some(isProvince) || picking !== undefined));
+  const preload = picking !== undefined && preloadRegions;
+  const plateList = usePlates(
+    editArea && (plates.some(isPlate) || picking === "plates" || preload),
+  );
+  const provinceList = useProvinces(
+    editArea && (plates.some(isProvince) || picking === "blocks" || preload),
+  );
   const plateLines = useMemo<MapLine[]>(
     () =>
       editArea
