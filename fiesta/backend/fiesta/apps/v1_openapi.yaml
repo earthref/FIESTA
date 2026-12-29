@@ -20,7 +20,7 @@ info:
   license:
     name: MIT License
     url: https://opensource.org/licenses/MIT
-  version: '1.3.0'
+  version: '1.3.2'
 servers:
   - url: https://api.earthref.org
 
@@ -88,6 +88,19 @@ components:
           - message: 'There was an error.'
 
 paths:
+  /v1/docs:
+    get:
+      tags:
+        - System
+      summary: API Documentation (Scalar)
+      operationId: v1Docs
+      responses:
+        200:
+          description: API documentation page
+          content:
+            text/html:
+              schema:
+                type: string
   /v1/health-check:
     get:
       tags:
@@ -282,7 +295,7 @@ paths:
           description: Starting record number for paging
           schema:
             type: integer
-            minimum: 1
+            minimum: 0
         - name: query
           in: query
           description:
@@ -306,6 +319,11 @@ paths:
             type: array
             items:
               type: string
+        - name: published_since
+          in: query
+          description: Filter contributions published on or after this date (ISO 8601 format, e.g., 2024-01-01 or 2024-01-01T00:00:00Z)
+          schema:
+            type: string
       responses:
         200:
           description: Rows are returned in the format requested by the accept header
@@ -458,7 +476,7 @@ paths:
           description: Starting record number for paging
           schema:
             type: integer
-            minimum: 1
+            minimum: 0
         - name: query
           in: query
           description:

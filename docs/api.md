@@ -1007,8 +1007,9 @@ search is current. Publishing validates the exact current revision. See
 `/v1/...` is the API that `old-backend` served at api.earthref.org, ported onto
 FIESTA's Postgres-owned contributions, revision service and search projection
 (`fiesta/backend/fiesta/apps/routers/v1.py`). Its own OpenAPI document — the one the
-legacy service published — is served unchanged at `/v1/openapi.yaml` (ReDoc at
-`/v1`); nothing under `/v1` appears in `/v2/openapi.json`. It only ever served
+legacy service published, version 1.3.2 (`../FIESTA-API/src/public/v1/openapi.yaml`)
+— is served unchanged at `/v1/openapi.yaml` (ReDoc at `/v1`, Scalar at
+`/v1/docs`); nothing under `/v1` appears in `/v2/openapi.json`. It only ever served
 MagIC and is tested against MagIC, though `{repository}` resolves any enabled
 node key or slug. The surface is frozen: new behaviour goes into `/v2`.
 
@@ -1037,11 +1038,12 @@ Conventions, all as the legacy service had them:
 
 | Method | Path | Auth | Parameters | Response |
 |---|---|---|---|---|
+| GET | `/v1/docs` | — | | the legacy Scalar documentation page over `/v1/openapi.yaml` (`/v1` is the ReDoc one) |
 | GET | `/v1/health-check` | — | | `{message: "Healthy!"}`, or 500 when search is unreachable |
 | GET | `/v1/authenticate` | Basic | | `{id, handle, name: {given, family}, email, orcid, has_password}` |
 | GET | `/v1/{repository}/download` | — | `n_max_contributions` (1–100, default 10), `only_latest`, `query`*, `id`*, `doi`*, `contributor_name`*, `reference_title`* — at least one of the starred | zip of `<id>/magic_contribution_<id>.txt` (`.json` when JSON is negotiated), newest first; 400 without a criterion |
 | GET | `/v1/{repository}/data` | — | `id` (required), `key` | the contribution text or JSON; a private contribution only with its `key`; 502 without an `id` |
-| GET | `/v1/{repository}/search/{table}` | — | `n_max_rows` (1–10000, default 10), `from` (default 0), `query`*, `included_columns`*, `missing_columns`* | `{total, table, size, from, queries, results}` |
+| GET | `/v1/{repository}/search/{table}` | — | `n_max_rows` (1–10000, default 10), `from` (default 0), `query`*, `included_columns`*, `missing_columns`*, `published_since` (a date or timestamp: contributions published on or after it) | `{total, table, size, from, queries, results}`; every result leads with its `contribution_id` |
 | POST | `/v1/{repository}/validate` | — | multipart `file` (repeatable) or a raw text body | `{validation: {errors, warnings}}` of `{table, column, message, rows}` |
 | GET | `/v1/{repository}/private/download` | Basic | `id`*, `doi`*, `query`*, `n_max_contributions` | zip of the caller's unpublished contributions, `.txt` and `.json` per contribution |
 | GET | `/v1/{repository}/private/data` | Basic | `id` | text or JSON of an unpublished contribution the caller can read |
