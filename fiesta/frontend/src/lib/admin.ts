@@ -172,6 +172,8 @@ export interface NodeSettings {
     quick_launch?: string[] | null;
     /** Filters kept at the top of the sidebar per level and view; unset = none. */
     pinned_filters?: { levels?: string[]; views?: string[]; filters: string[] }[] | null;
+    /** Filters in the sidebar's collapsed Specialty Filters group at its foot; unset = none. */
+    specialty_filters?: { levels?: string[]; views?: string[]; filters: string[] }[] | null;
     /** Pre-2026-09 shape, still loaded by the API as facet filters. */
     facets?: string[];
     filters?: SettingsFilter[];

@@ -16,9 +16,11 @@ import {
   EXPERIMENT_TAB,
   ExperimentAgePlots,
   hasThumbnail,
+  SampleThumbnail,
   SPECIMEN_TAB,
   SpecimenAgePlots,
   SpecimenThumbnail,
+  sampleExperiments,
   summaryCount,
 } from "./argon-view";
 
@@ -128,6 +130,35 @@ function SpecimenTile(props: { id: string; specimen: string; privateKey?: string
           />
         ) : null
       }
+    />
+  );
+}
+
+/** A sample's specimens' experiments' spectra; opens the Specimen Age Plots
+ * tab at its first specimen with experiments. */
+function SampleTile(props: { id: string; sample: string; privateKey?: string; width: number }) {
+  const query = useArgon(props.id, props.privateKey, { sample: props.sample });
+  const specimens = query.data?.specimens ?? [];
+  const first = specimens.find((s) => s.experiments.length > 0) ?? specimens[0];
+  return (
+    <PlotTile
+      {...props}
+      tab={SPECIMEN_TAB}
+      plot={first?.specimen ?? ""}
+      label={`Open the age plots of sample ${props.sample}'s specimens`}
+      query={query}
+      render={(data) => {
+        const experiments = sampleExperiments(data);
+        return hasThumbnail(experiments) ? (
+          <SampleThumbnail
+            sample={props.sample}
+            specimens={data.specimens}
+            experiments={experiments}
+            width={props.width - 4}
+            height={80}
+          />
+        ) : null;
+      }}
     />
   );
 }
@@ -251,8 +282,9 @@ const plateauPlugin: PluginModule = {
       },
     ];
   },
-  // The summary grid's plot tile: an experiment's age spectrum, or a
-  // specimen's experiments under its preferred age.
+  // The summary grid's plot tile: an experiment's age spectrum, a
+  // specimen's experiments under its preferred age, or a sample's
+  // specimens' experiments.
   // The age_distribution tile (contribution and sample levels): their
   // specimens' ages.
   gridCell(props: PluginGridCellProps) {
@@ -273,6 +305,10 @@ const plateauPlugin: PluginModule = {
     if (levelsOption(props.config, "specimen_levels").includes(props.level.name)) {
       const specimen = nameOf(props.hit, props.level.table, "specimen");
       return specimen ? <SpecimenTile {...common} specimen={specimen} /> : null;
+    }
+    if (levelsOption(props.config, "sample_levels").includes(props.level.name)) {
+      const sample = nameOf(props.hit, props.level.table, "sample");
+      return sample ? <SampleTile {...common} sample={sample} /> : null;
     }
     return null;
   },

@@ -226,10 +226,17 @@ search:
   # rule's `levels` / `views` (empty = any) say where it applies; the most
   # specific matching rule wins (naming views beats naming only levels).
   # Names are sidebar labels as spelled above; one with no filter is skipped.
+  # Pole Latitude / Pole Longitude: the locations' pole_lat / pole_lon number
+  # columns (on the Locations level).
   pinned_filters:
-    - { filters: [Age, Geospatial, Author, Contributor] }
+    - { filters: [Geospatial, Age, Pole Latitude, Pole Longitude, Author] }
     - { levels: [Locations], views: [Poles], filters: [Age, Pole A95, Geospatial] }
     - { levels: [Specimens], views: [Rock Magnetism], filters: [Geospatial, Mr/Ms, Bcr/Bc] }
+  # Specialty filters: kept at the foot of the sidebar, in this order, in a
+  # "Specialty Filters" group collapsed until opened (or one is applied); the
+  # same rules as pinned_filters.
+  specialty_filters:
+    - { filters: [With Data, Without Data, Contribution ID, Contributed On] }
   # The Map view's "Color by" menu: a column (offered on the levels whose table
   # has it) or a summary.* path, parsed as a number; `scale` as a range
   # filter's. Age is a record's median age in years BP (summary._interval

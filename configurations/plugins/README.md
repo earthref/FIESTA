@@ -12,7 +12,10 @@ its options, its routes). A node switches a plugin on with
 | [pmag-plots](pmag-plots/README.md) | MagIC |
 | [depth-plot](depth-plot/README.md) | CDR |
 | [plateau-calculations](plateau-calculations/README.md) | KArAr |
-| [periodic-table](periodic-table/README.md) | KdD |
+| [periodic-table](periodic-table/README.md) | KdD, RD |
+| [kd-plots](kd-plots/README.md) | KdD, RD |
+| [earth-section](earth-section/README.md) | RD |
+| [column-split](column-split/README.md) | RD |
 | [method-codes](method-codes/README.md) | MagIC |
 | [magic-3-upgrade](magic-3-upgrade/README.md) | MagIC |
 | [pmag-lab-formats](pmag-lab-formats/README.md) | MagIC |

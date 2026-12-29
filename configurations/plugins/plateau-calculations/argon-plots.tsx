@@ -11,6 +11,7 @@ import {
   type IsochronPoint,
   type Specimen,
   type Step,
+  spectrumAge,
 } from "./argon-data";
 
 // The validated categorical order (dataviz reference palette), per theme.
@@ -221,23 +222,79 @@ export function Svg({
 
 export const clipKey = (text: string) => text.replace(/[^A-Za-z0-9_-]/g, "_");
 
+/** Whether a step has a width on the ³⁹Ar axis: one that released no ³⁹Ar
+ * (0.0–0.0%) has none, and is neither drawn nor counted in the age axis. */
+export const hasWidth = (step: Step) => step.ar39_end > step.ar39_start;
+
 /** The y range of a spectrum: the whole age ± σ of every step that carries
  * the plot (one with at least 1% of the ³⁹Ar) and the reference band. A
- * sliver of gas reaches at most that span again beyond it on either side (and
- * is clipped there), so one stray step (an age of -146 ± 233 Ma on no gas, a
- * plateau step or not) cannot flatten the rest. */
+ * sliver of gas is clipped at that range, so one stray step (an age of
+ * -146 ± 233 Ma on next to no gas) cannot squeeze the rest into a strip of
+ * the plot. */
 export function ageDomain(steps: Step[], band?: [number, number]): [number, number] {
   const low = (s: Step) => s.age - (s.age_sigma ?? 0);
   const high = (s: Step) => s.age + (s.age_sigma ?? 0);
-  const carrying = steps.filter((s) => s.ar39_end - s.ar39_start >= 1);
-  const core = carrying.length ? carrying : steps;
-  const coreLo = Math.min(...core.map(low), ...(band ? [band[0]] : []));
-  const coreHi = Math.max(...core.map(high), ...(band ? [band[1]] : []));
-  const reach = coreHi - coreLo || Math.abs(coreHi) * 0.1 || 1;
-  const lo = Math.max(Math.min(coreLo, ...steps.map(low)), coreLo - reach);
-  const hi = Math.min(Math.max(coreHi, ...steps.map(high)), coreHi + reach);
-  const pad = (hi - lo || 1) * 0.05;
+  const drawn = steps.filter(hasWidth);
+  const carrying = drawn.filter((s) => s.ar39_end - s.ar39_start >= 1);
+  const core = carrying.length ? carrying : drawn.length ? drawn : steps;
+  const lo = Math.min(...core.map(low), ...(band ? [band[0]] : []));
+  const hi = Math.max(...core.map(high), ...(band ? [band[1]] : []));
+  const pad = (hi - lo || Math.abs(hi) * 0.1 || 1) * 0.05;
   return [lo - pad, hi + pad];
+}
+
+/** One heating step as a box: its age ± σ over the ³⁹Ar it released,
+ * outlined bold in `color`, a thin line at its age, filled faintly, and less
+ * faintly when the step is `used` in the age the plot shows (A. Koppers,
+ * 2026-12). */
+function StepBox({
+  f,
+  step,
+  color,
+  used,
+  detailed,
+  title,
+}: {
+  f: Frame;
+  step: Step;
+  color: string;
+  used: boolean;
+  detailed?: boolean;
+  title?: string;
+}) {
+  const sigma = step.age_sigma ?? 0;
+  const x0 = f.x(step.ar39_start);
+  const width = Math.max(0.5, f.x(step.ar39_end) - x0);
+  const top = f.y(step.age + sigma);
+  return (
+    <g>
+      {title && <title>{title}</title>}
+      <rect
+        x={x0}
+        width={width}
+        y={top}
+        height={Math.max(1, f.y(step.age - sigma) - top)}
+        fill={color}
+        fillOpacity={used ? 0.35 : 0.08}
+        stroke={color}
+        strokeWidth={detailed ? 2 : 1}
+      />
+      <line
+        x1={x0}
+        x2={x0 + width}
+        y1={f.y(step.age)}
+        y2={f.y(step.age)}
+        stroke={color}
+        strokeWidth={detailed ? 1 : 0.5}
+      />
+    </g>
+  );
+}
+
+/** Which of the experiment's steps the age its spectrum shows used. */
+function usedSteps(experiment: Experiment): boolean[] {
+  const listed = new Set(spectrumAge(experiment)?.steps ?? []);
+  return experiment.steps.map((step) => step.measurement != null && listed.has(step.measurement));
 }
 
 export const stepLabel = (experiment: Experiment, i: number) => {
@@ -250,7 +307,8 @@ export const stepLabel = (experiment: Experiment, i: number) => {
 export const ar39Label = (experiment: Experiment) =>
   experiment.ar39_source ? "Cumulative ³⁹Ar released (%)" : "Steps (equal widths)";
 
-/** An experiment's age spectrum, with its contributed plateau. */
+/** An experiment's age spectrum, with its contributed plateau (else its
+ * contributed age): the steps it used filled darker, its age ± σ the band. */
 export function AgeSpectrum({
   experiment,
   width,
@@ -264,9 +322,8 @@ export function AgeSpectrum({
 }) {
   const steps = experiment.steps;
   if (steps.length === 0) return null;
-  const plateau = ageOf(experiment, "plateau");
-  const listed = new Set(plateau?.steps ?? []);
-  const inPlateau = steps.map((step) => step.measurement != null && listed.has(step.measurement));
+  const plateau = spectrumAge(experiment);
+  const inPlateau = usedSteps(experiment);
   const band: [number, number] | undefined =
     plateau?.age != null
       ? [plateau.age - (plateau.age_sigma ?? 0), plateau.age + (plateau.age_sigma ?? 0)]
@@ -307,24 +364,19 @@ export function AgeSpectrum({
             fill={strongFill(10)}
           />
         )}
-        {steps.map((step, i) => {
-          const sigma = step.age_sigma ?? 0;
-          const x0 = f.x(step.ar39_start);
-          return (
-            <rect
+        {steps.map((step, i) =>
+          hasWidth(step) ? (
+            <StepBox
               key={`${step.measurement}-${i}`}
-              x={x0}
-              width={Math.max(0.5, f.x(step.ar39_end) - x0)}
-              y={f.y(step.age + sigma)}
-              height={Math.max(1, f.y(step.age - sigma) - f.y(step.age + sigma))}
-              fill={inPlateau[i] ? accentFill(22) : "var(--er-plot-faded)"}
-              stroke={inPlateau[i] ? ACCENT : "var(--er-plot-muted)"}
-              strokeWidth={detailed ? 1 : 0.5}
-            >
-              {detailed && <title>{stepLabel(experiment, i)}</title>}
-            </rect>
-          );
-        })}
+              f={f}
+              step={step}
+              color={ACCENT}
+              used={inPlateau[i]}
+              detailed={detailed}
+              title={detailed ? stepLabel(experiment, i) : undefined}
+            />
+          ) : null,
+        )}
         {plateau?.age != null && (
           <line
             x1={f.x(bandX[0])}
@@ -477,8 +529,7 @@ export function Isochron({
   );
 }
 
-/** A specimen's experiments' spectra (stepped lines, one hue each) under its
- * preferred age. */
+/** A specimen's experiments' spectra (one hue each) under its preferred age. */
 export function SpecimenSpectra({
   specimen,
   experiments,
@@ -492,35 +543,66 @@ export function SpecimenSpectra({
   height: number;
   detailed?: boolean;
 }) {
+  return (
+    <SpectraOverlay
+      id={`specimen-${specimen.specimen}`}
+      label={`Age spectra of specimen ${specimen.specimen}`}
+      experiments={experiments}
+      reference={
+        specimen.age != null ? { age: specimen.age, sigma: specimen.age_sigma ?? 0 } : undefined
+      }
+      unit={specimen.age_unit}
+      width={width}
+      height={height}
+      detailed={detailed}
+    />
+  );
+}
+
+/** Experiments' spectra on one ³⁹Ar axis, one hue each (each step a box, as
+ * AgeSpectrum draws it, the steps of each one's plateau, else contributed
+ * age, filled darker), under a `reference` age ± σ (dashed, with its band). */
+export function SpectraOverlay({
+  id,
+  label,
+  experiments,
+  reference,
+  unit,
+  width,
+  height,
+  detailed,
+}: {
+  /** Unique among the page's plots of this kind (the clip path's id). */
+  id: string;
+  label: string;
+  experiments: Experiment[];
+  reference?: { age: number; sigma: number };
+  unit?: string | null;
+  width: number;
+  height: number;
+  detailed?: boolean;
+}) {
   const colors = useSeriesColors(experiments.length);
   const drawn = experiments.filter((e) => e.steps.length > 0);
   if (drawn.length === 0) return null;
-  const band: [number, number] | undefined =
-    specimen.age != null
-      ? [specimen.age - (specimen.age_sigma ?? 0), specimen.age + (specimen.age_sigma ?? 0)]
-      : undefined;
+  const band: [number, number] | undefined = reference
+    ? [reference.age - reference.sigma, reference.age + reference.sigma]
+    : undefined;
   const yDomain = ageDomain(
     drawn.flatMap((e) => e.steps),
     band,
   );
   const f = frame(width, height, [0, 100], yDomain, detailed);
-  const clipId = `argon-specimen-${clipKey(specimen.specimen)}-${detailed ? "d" : "t"}`;
-  const unit = specimen.age_unit ?? drawn[0].age_unit ?? "Ma";
+  const clipId = `argon-${clipKey(id)}-${detailed ? "d" : "t"}`;
   return (
-    <Svg
-      width={width}
-      height={height}
-      label={`Age spectra of specimen ${specimen.specimen}`}
-      clipId={clipId}
-      f={f}
-    >
+    <Svg width={width} height={height} label={label} clipId={clipId} f={f}>
       {detailed && (
         <Axes
           f={f}
           xDomain={[0, 100]}
           yDomain={yDomain}
           xLabel="Cumulative ³⁹Ar released (%)"
-          yLabel={`Age (${unit})`}
+          yLabel={`Age (${unit ?? drawn[0].age_unit ?? "Ma"})`}
           height={height}
         />
       )}
@@ -536,43 +618,35 @@ export function SpecimenSpectra({
         )}
         {experiments.map((experiment, n) => {
           if (experiment.steps.length === 0) return null;
-          const color = colors[n];
-          const path = experiment.steps
-            .map(
-              (s, i) =>
-                `${i === 0 ? "M" : "L"}${f.x(s.ar39_start)},${f.y(s.age)}L${f.x(s.ar39_end)},${f.y(s.age)}`,
-            )
-            .join("");
+          const used = usedSteps(experiment);
           return (
             <g key={experiment.experiment}>
-              {experiment.steps.map((s, i) => {
-                const sigma = s.age_sigma ?? 0;
-                return (
-                  <rect
-                    key={`${s.measurement}-${i}`}
-                    x={f.x(s.ar39_start)}
-                    width={Math.max(0.5, f.x(s.ar39_end) - f.x(s.ar39_start))}
-                    y={f.y(s.age + sigma)}
-                    height={Math.max(0.5, f.y(s.age - sigma) - f.y(s.age + sigma))}
-                    fill={color}
-                    fillOpacity={0.12}
-                  >
-                    {detailed && (
-                      <title>{`${experiment.experiment} · ${stepLabel(experiment, i)}`}</title>
-                    )}
-                  </rect>
-                );
-              })}
-              <path d={path} fill="none" stroke={color} strokeWidth={detailed ? 2 : 1} />
+              {experiment.steps.map((step, i) =>
+                hasWidth(step) ? (
+                  <StepBox
+                    key={`${step.measurement}-${i}`}
+                    f={f}
+                    step={step}
+                    color={colors[n]}
+                    used={used[i]}
+                    detailed={detailed}
+                    title={
+                      detailed
+                        ? `${experiment.experiment} · ${stepLabel(experiment, i)}`
+                        : undefined
+                    }
+                  />
+                ) : null,
+              )}
             </g>
           );
         })}
-        {specimen.age != null && (
+        {reference && (
           <line
             x1={f.pad.left}
             x2={f.pad.left + f.innerW}
-            y1={f.y(specimen.age)}
-            y2={f.y(specimen.age)}
+            y1={f.y(reference.age)}
+            y2={f.y(reference.age)}
             stroke="var(--er-plot-strong)"
             strokeWidth={detailed ? 1.5 : 1}
             strokeDasharray="5 3"

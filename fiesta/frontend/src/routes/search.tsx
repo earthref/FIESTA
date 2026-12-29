@@ -51,6 +51,7 @@ import {
   type FilterChip,
   FilterChoices,
   FilterEntry,
+  FilterGroup,
   filterLabel,
   hasFor,
   NUMBER_PREFIX,
@@ -734,6 +735,9 @@ export function SearchPage(props: SearchPageProps) {
   const [filterModal, setFilterModal] = useState<FilterModalState | null>(null);
   // The sidebar's Find box over its filters.
   const [filterFind, setFilterFind] = useState("");
+  // The Specialty Filters group, opened or closed by hand (null: closed
+  // unless one of its filters is applied).
+  const [specialtyOpen, setSpecialtyOpen] = useState<boolean | null>(null);
   const setArea = (next: Area | null) => setSearch({ area: next?.join(",") });
   const setPlates = (next: string[]) => setSearch({ plates: next.join(",") });
 
@@ -1451,14 +1455,24 @@ export function SearchPage(props: SearchPageProps) {
   const found = (entry: SidebarEntry) =>
     !findNeedle || entry.label.toLowerCase().includes(findNeedle);
   // The node's pinned filters for this level and view lead
-  // (lib/pinned-filters.ts); then applied filters and the rest by count.
+  // (lib/pinned-filters.ts); then applied filters and the rest by count;
+  // its specialty filters close the list, a group collapsed by default.
   const ordered = orderSidebarEntries(
     entries,
     pinnedFilterNames(config?.pinned_filters, level?.name, activeTab?.name),
+    pinnedFilterNames(config?.specialty_filters, level?.name, activeTab?.name),
   );
   const pinnedEntries = ordered.pinned.filter(found);
   const restEntries = ordered.rest.filter(found);
-  const sidebarEntries = [...pinnedEntries, ...restEntries];
+  const specialtyEntries = ordered.specialty.filter(found);
+  const specialtyApplied = ordered.specialty.filter((entry) => entry.chips.length > 0).length;
+  // Finding a filter opens the group on its matches.
+  const specialtyShown = !!findNeedle || (specialtyOpen ?? specialtyApplied > 0);
+  const sidebarEntries = [
+    ...pinnedEntries,
+    ...restEntries,
+    ...(specialtyShown ? specialtyEntries : []),
+  ];
   const renderSidebarEntry = (entry: SidebarEntry) =>
     entry.render ? (
       <Fragment key={entry.key}>{entry.render()}</Fragment>
@@ -1914,9 +1928,10 @@ export function SearchPage(props: SearchPageProps) {
                 )}
               </span>
             </div>
-            {/* Find a filter by name (new in FIESTA: a filter per data-model column). */}
+            {/* Find a filter by name (new in FIESTA: a filter per data-model column),
+                the sidebar's full width so it stands out. */}
             {!filtersPanel && (
-              <div style={{ padding: "0.5em 1em", borderBottom: "1px solid var(--er-edge)" }}>
+              <div style={{ padding: "0.5em 0.25em", borderBottom: "1px solid var(--er-edge)" }}>
                 <input
                   type="search"
                   value={filterFind}
@@ -1979,6 +1994,16 @@ export function SearchPage(props: SearchPageProps) {
                 <>
                   {pinnedEntries.map(renderSidebarEntry)}
                   {restEntries.map(renderSidebarEntry)}
+                  {specialtyEntries.length > 0 && (
+                    <FilterGroup
+                      label="Specialty Filters"
+                      open={specialtyShown}
+                      applied={specialtyApplied}
+                      onToggle={() => setSpecialtyOpen(!specialtyShown)}
+                    >
+                      {specialtyEntries.map(renderSidebarEntry)}
+                    </FilterGroup>
+                  )}
                   {findNeedle && sidebarEntries.length === 0 && (
                     <p className="px-[1em] py-3 text-[13px] text-ink-faint">
                       No filter matches “{filterFind.trim()}”.
@@ -2038,6 +2063,7 @@ export function SearchPage(props: SearchPageProps) {
             >
               {subTabs.map((tab) => {
                 const active = tab.name === (activeTab?.name ?? "Summaries");
+                const count = subTabCount(tab);
                 return (
                   <button
                     key={tab.name}
@@ -2047,15 +2073,17 @@ export function SearchPage(props: SearchPageProps) {
                       "flex shrink-0 items-center whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-node",
                       !active && "cursor-pointer hover:text-node-ink-strong",
                     )}
-                    style={tabItemStyle(active, true)}
+                    // The count pill is pulled 1em into the tab's padding: keep
+                    // the level tabs' space after it (their padding is wider).
+                    style={{
+                      ...tabItemStyle(active, true),
+                      ...(count !== null && { paddingRight: "1.8em" }),
+                    }}
                   >
                     {tab.name}
-                    {(() => {
-                      const count = subTabCount(tab);
-                      return count === null ? null : (
-                        <CountLabel>{count === undefined ? "…" : formatNumber(count)}</CountLabel>
-                      );
-                    })()}
+                    {count !== null && (
+                      <CountLabel>{count === undefined ? "…" : formatNumber(count)}</CountLabel>
+                    )}
                   </button>
                 );
               })}

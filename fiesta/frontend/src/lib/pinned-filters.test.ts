@@ -98,3 +98,24 @@ test("a plugin filter is ordered as the node's own", () => {
     assert.deepEqual(labels(rest), ["Radius Search"]);
   }
 });
+
+test("specialty filters go last, in their order, unless pinned at the top", () => {
+  const entries = [
+    entry("geo", "Geospatial", 50),
+    entry("exists:false", "With Data", 70),
+    entry("exists:true", "Without Data", 70),
+    entry("facet:id", "Contribution ID", 0),
+    entry("range:summary.contribution.timestamp", "Contributed On", 30, true),
+    entry("facet:author", "Author", 10),
+  ];
+  const ordered = orderSidebarEntries(
+    entries,
+    ["Geospatial", "Without Data"],
+    ["With Data", "without data", "Contributed On", "facet:id", "Missing"],
+  );
+  assert.deepEqual(labels(ordered.pinned), ["Geospatial", "Without Data"]);
+  // Applied or at zero, a specialty filter stays in its group, in its place.
+  assert.deepEqual(labels(ordered.specialty), ["With Data", "Contributed On", "Contribution ID"]);
+  assert.deepEqual(labels(ordered.rest), ["Author"]);
+  assert.deepEqual(orderSidebarEntries(entries, []).specialty, []);
+});

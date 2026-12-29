@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from "react";
 import { ErrorMessage } from "../components/error-message";
 import { IconButton, type IconButtonProps } from "../components/icon-button";
 import { quickLaunchViews } from "../components/quick-launch";
@@ -163,7 +162,7 @@ function imageUrl(image: string, base: string): string {
 }
 
 /** Legacy home_news.jsx: `h3` with a `ui mini image floated left` (35px), then
- * a justified paragraph (the title stays left-aligned); items separated by `ui divider`s. The HTML is
+ * a paragraph (justified in legacy, left-aligned in the news column since 2026-12-15); items separated by `ui divider`s. The HTML is
  * admin-authored (node YAML), so it is sanitized on render. */
 export function NewsItem({
   item,
@@ -217,6 +216,139 @@ export function NewsItem({
   );
 }
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * The news items a node's home shows: its YAML's `features.home.news`, or for
+ * a node with none yet (a new repository) a default welcome item from its
+ * title and subtitle (2026-12-15, Anthony Koppers). A node replaces it by
+ * writing its own first item.
+ */
+export function homeNews(config: NodeConfig): HomeNews[] {
+  const news = config.features.home?.news ?? [];
+  if (news.length > 0) return news;
+  return [
+    {
+      title: `Welcome to ${config.key}`,
+      html:
+        `Welcome to the ${escapeHtml(config.title)}, a FIESTA data repository on EarthRef.org. ` +
+        `${escapeHtml(config.subtitle.trim())} Use the <b>Search Interface</b> to browse ` +
+        "its contributions, and watch this column for news.",
+      image: null,
+      link: null,
+    },
+  ];
+}
+
+const NEWS_OPEN_KEY = "fiesta.news.open";
+
+function readNewsOpen(): boolean {
+  try {
+    return localStorage.getItem(NEWS_OPEN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The home pages' news panel (FIESTA deviation, 2026-12-15 and 2026-12-27,
+ * Anthony Koppers). From 1024px it is a side panel fixed to the page's right
+ * edge, from right under the top bar down to the footer, on the node's soft
+ * tint; the layout's content (node header, menu and page) makes room for it
+ * through `--news-w`, so the bar and the footer stay page wide. It can be
+ * collapsed to a narrow strip; it opens by default and the choice is kept in
+ * localStorage. On narrower screens it is stacked below the main column and
+ * always open. Left-aligned, and long words (an email address) wrap.
+ */
+export function NewsColumn({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(readNewsOpen);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--news-w", open ? NEWS_WIDTH : NEWS_COLLAPSED_WIDTH);
+    return () => {
+      root.style.removeProperty("--news-w");
+    };
+  }, [open]);
+
+  // The panel starts right under the fixed top bar, whose height grows when
+  // its items wrap.
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const bar = document.querySelector<HTMLElement>("[data-portal-bar]");
+    if (!bar) return;
+    const measure = () => setTop(bar.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(NEWS_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Private browsing: the choice lasts for this page only.
+    }
+  };
+
+  return (
+    <aside
+      className={cx(
+        "mt-[1rem] bg-node-soft px-[1rem] pb-[1rem] [overflow-wrap:anywhere]",
+        "lg:fixed lg:right-0 lg:top-[var(--news-top,4em)] lg:bottom-[var(--footer-h,3.5em)] lg:z-30 lg:mt-0 lg:w-[var(--news-w)] lg:overflow-y-auto lg:border-l lg:border-[var(--er-line)] lg:pt-[1rem]",
+        !open && "lg:overflow-hidden lg:px-0",
+      )}
+      aria-label="News"
+      style={top === null ? undefined : ({ "--news-top": `${top}px` } as CSSProperties)}
+    >
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls="news-panel-content"
+        title={open ? "Hide the news panel" : "Show the news panel"}
+        className={cx(
+          "hidden items-center justify-center rounded text-node-ink hover:bg-black/10 lg:flex dark:hover:bg-white/10",
+          open
+            ? "absolute left-[0.5rem] top-[0.875rem] h-[1.75rem] w-[1.75rem] border border-[var(--er-line)] bg-node-soft"
+            : "h-full w-full flex-col gap-[0.75rem]",
+        )}
+      >
+        <span aria-hidden="true" className="text-[1.25rem] leading-none">
+          {open ? "\u203a" : "\u2039"}
+        </span>
+        {!open && (
+          <span
+            className="font-bold [writing-mode:vertical-rl]"
+            style={{ letterSpacing: "0.05em" }}
+          >
+            News
+          </span>
+        )}
+        <span className="sr-only">{open ? "Hide the news panel" : "Show the news panel"}</span>
+      </button>
+      <div id="news-panel-content" className={cx(!open && "lg:hidden")}>
+        {children}
+      </div>
+    </aside>
+  );
+}
+
+/** The open panel's width (15% of the page, about 60% of legacy's four of
+ * sixteen columns) and the collapsed strip's. */
+const NEWS_WIDTH = "clamp(13rem, 15vw, 22rem)";
+const NEWS_COLLAPSED_WIDTH = "2.25rem";
+
+/** Both home pages' grid: the main column, then the news panel, which from
+ * 1024px is fixed to the page's right edge and out of this flow. */
+export const homeGrid = "-mx-[1rem] flex flex-col";
+export const homeMain = "min-w-0 lg:flex-1";
+
 export function HomePage() {
   const { data: config } = useNodeConfig();
   // Phones: the quick launch cards one above another and the recent
@@ -241,13 +373,14 @@ export function HomePage() {
 
   const home = config.features.home ?? { resources: [], news: [] };
   const resources = home.resources.length > 0 ? home.resources : defaultResources(config);
+  const news = homeNews(config);
 
   return (
-    /* `ui grid divided`: margin −1rem, row padding 1rem 0, 12/4 columns with
-       1rem side padding; the news column carries the 1px left divider. */
-    <div className="-mx-[1rem] lg:-my-[1rem]">
-      <div className="flex flex-col py-[1rem] lg:flex-row">
-        <div className="min-w-0 lg:w-3/4" style={{ padding: "0 1rem" }}>
+    /* Legacy `ui grid divided` (12/4 columns, 1rem side padding); the news
+       column is FIESTA's own since 2026-12-15 (NewsColumn). */
+    <div className="lg:-mt-[1rem]">
+      <div className={homeGrid}>
+        <div className={homeMain} style={{ padding: "1rem" }}>
           <div className="flex flex-wrap" style={threeCards}>
             <div className={threeCardClass} style={threeCard}>
               <IconButton
@@ -335,30 +468,15 @@ export function HomePage() {
           )}
         </div>
 
-        {/* News column (4 of 16) with the grid's vertical divider; justified like legacy */}
-        <aside
-          className="mt-[1rem] lg:mt-0 lg:w-1/4 lg:shadow-[-1px_0_0_0_rgba(34,36,38,0.15)]"
-          style={{ padding: "0 1rem", textAlign: "justify" }}
-          aria-label="News"
-        >
+        <NewsColumn>
           <DividerHeader columnTop>News</DividerHeader>
-          {home.news.length === 0 && (
-            <>
-              <p style={{ margin: "1em 0" }}>No news yet.</p>
-              <p style={{ margin: "0 0 1em" }}>
-                <Link to="/Contact" className="text-node-ink hover:underline">
-                  Contact the {config.key} team
-                </Link>
-              </p>
-            </>
-          )}
-          {home.news.map((item, index) => (
+          {news.map((item, index) => (
             <div key={item.title}>
               {index > 0 && <Rule />}
               <NewsItem item={item} first={index === 0} />
             </div>
           ))}
-        </aside>
+        </NewsColumn>
       </div>
     </div>
   );

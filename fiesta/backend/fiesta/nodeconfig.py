@@ -615,7 +615,8 @@ class PinnedFilters(BaseModel):
     naming only levels, and the first such rule over later ones. `filters`
     are filter labels or keys as the sidebar shows them ("Age", "Geospatial",
     "Author", a data-model column's label); one the sidebar has no entry for
-    is skipped."""
+    is skipped. `search.specialty_filters` uses the same rules for the
+    filters kept in a collapsed group at the sidebar's foot."""
 
     levels: list[str] = []
     views: list[str] = []
@@ -634,14 +635,14 @@ class PinnedFilters(BaseModel):
     @model_validator(mode="after")
     def _check_names(self) -> "PinnedFilters":
         if not self.filters:
-            raise ValueError("pinned_filters: a rule needs at least one filter")
+            raise ValueError("a pinned filters rule needs at least one filter")
         for field in ("levels", "views", "filters"):
             names: list[str] = getattr(self, field)
             if any(not name for name in names):
-                raise ValueError(f"pinned_filters: blank name in {field}")
+                raise ValueError(f"pinned filters: blank name in {field}")
             folded = [name.casefold() for name in names]
             if dupes := sorted({n for n in names if folded.count(n.casefold()) > 1}):
-                raise ValueError(f"pinned_filters: {field} repeats {dupes}")
+                raise ValueError(f"pinned filters: {field} repeats {dupes}")
         return self
 
 
@@ -674,16 +675,21 @@ class SearchConfig(BaseModel):
     quick_launch: list[str] | None = None
     # Filters kept at the top of the sidebar per level and view (PinnedFilters).
     pinned_filters: list[PinnedFilters] = []
+    # Filters kept at the foot of the sidebar, in a "Specialty Filters" group
+    # collapsed by default, per level and view (the same rules; a filter that
+    # a pinned_filters rule also pins there stays at the top).
+    specialty_filters: list[PinnedFilters] = []
 
     @model_validator(mode="after")
     def _pinned_levels(self) -> "SearchConfig":
         names = [level.name for level in self.levels]
-        for rule in self.pinned_filters:
-            if unknown := [name for name in rule.levels if name not in names]:
-                raise ValueError(
-                    f"search.pinned_filters names levels {unknown} that are not search "
-                    f"levels {names}"
-                )
+        for field in ("pinned_filters", "specialty_filters"):
+            for rule in getattr(self, field):
+                if unknown := [name for name in rule.levels if name not in names]:
+                    raise ValueError(
+                        f"search.{field} names levels {unknown} that are not search "
+                        f"levels {names}"
+                    )
         return self
 
     @model_validator(mode="after")
@@ -1461,6 +1467,7 @@ class NodeConfig(BaseModel):
             "filters": [f.model_dump() for f in self.search.filters],
             # The filters each level and view keeps at the top of its sidebar.
             "pinned_filters": [p.model_dump() for p in self.search.pinned_filters],
+            "specialty_filters": [p.model_dump() for p in self.search.specialty_filters],
             # The base unit of the summary._num columns a unit conversion puts
             # in one ({"age": "years BP"}), for the numeric filter's picker.
             "number_units": {

@@ -1698,6 +1698,20 @@ def test_pinned_filters_validation(magic_node):
     with pytest.raises(ValueError, match="not search levels"):
         node_with([{"levels": ["Cruises"], "filters": ["Age"]}])
 
+    # Specialty filters (the sidebar's collapsed group at its foot): the same rules.
+    def node_with_specialty(rules):
+        search = {**magic_node.search.model_dump(), "specialty_filters": rules}
+        return magic_node.model_validate({**magic_node.model_dump(), "search": search})
+
+    specialty = [{"levels": [], "views": ["Rows"], "filters": ["With Data", "Contribution ID"]}]
+    assert node_with_specialty(specialty).public_config()["specialty_filters"] == [
+        {"levels": [], "views": ["Data"], "filters": ["With Data", "Contribution ID"]}
+    ]
+    with pytest.raises(ValueError, match="search.specialty_filters names levels"):
+        node_with_specialty([{"levels": ["Cruises"], "filters": ["Age"]}])
+    with pytest.raises(ValueError, match="repeats"):
+        node_with_specialty([{"filters": ["With Data", "with data"]}])
+
 
 def test_search_filter_views_read_legacy_rows_as_data():
     """The Data result view was called Rows until 2026-11-16: a filter's

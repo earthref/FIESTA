@@ -1,6 +1,8 @@
 // The Kd plots: a search's (or one contribution's) partition coefficients as
 // a spider diagram, an Onuma diagram (Kd against ionic radius) or Kd by
-// element, coloured by a pattern column. Lazily loaded with echarts.
+// element, coloured by a pattern column. Lazily loaded with echarts. A node
+// plotting concentrations (RD) names its quantity, its views and its unit,
+// and may normalize to a reference pattern (the options).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { EChart, type EChartsOption, PlotsPending } from "@/components/echart";
@@ -20,6 +22,8 @@ import {
   type KdRow,
   kdDataFrom,
   type Pattern,
+  type PlotView,
+  referenceValues,
   type SearchValues,
   valueFields,
 } from "./kd-plots-data";
@@ -38,11 +42,11 @@ export interface KdPlotsViewProps {
   onOpen?: (contributionId: string) => void;
 }
 
-type View = "spider" | "onuma" | "distribution";
-const VIEWS: [View, string][] = [
+type View = PlotView;
+const viewNames = (quantity: string): [View, string][] => [
   ["spider", "Spider diagram"],
   ["onuma", "Onuma diagram"],
-  ["distribution", "Kd by element"],
+  ["distribution", `${quantity} by element`],
 ];
 
 const CHART_HEIGHT = 440;
@@ -77,23 +81,46 @@ export default function KdPlotsView({
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
+  // The reference pattern the values are divided by (a saved-search setting).
+  const [normName, setNorm] = useSearchSetting<string>("kd-plots.norm", "", isString);
+  const norm = options.normalizations.find((n) => n.label === normName);
+  const reference = useQuery({
+    queryKey: ["plugin", "kd-plots", options.table, "reference", norm?.contribution],
+    queryFn: () =>
+      api<SearchValues>(`/search/${options.table}/values`, {
+        params: { field: fields, contribution: norm?.contribution },
+      }),
+    enabled: norm !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const refValues = useMemo(
+    () =>
+      norm && reference.data ? referenceValues(reference.data, options, norm.where) : undefined,
+    [norm, reference.data, options],
+  );
   const data = useMemo(
-    () => (values.data ? kdDataFrom(values.data, options) : undefined),
-    [values.data, options],
+    () =>
+      values.data && (!norm || refValues) ? kdDataFrom(values.data, options, refValues) : undefined,
+    [values.data, options, norm, refValues],
   );
 
-  if (values.isPending) return <PageSpinner label="Loading partition coefficients…" />;
+  const what = `${options.quantity} values`;
+  if (values.isPending || (norm && reference.isPending))
+    return <PageSpinner label={`Loading ${what}…`} />;
   if (values.error) return <ErrorMessage error={values.error} className="m-4" />;
-  if (!data || data.rows.length === 0)
-    return (
-      <p className="py-6 text-center text-[13px] text-ink-faint">
-        No partition coefficients to plot.
-      </p>
-    );
+  if (reference.error) return <ErrorMessage error={reference.error} className="m-4" />;
+  if (!data || (data.rows.length === 0 && !norm))
+    return <p className="py-6 text-center text-[13px] text-ink-faint">No {what} to plot.</p>;
   return (
     // A new search's values are on their way: the plots still show the last one's.
     <PlotsPending pending={values.isPlaceholderData}>
-      <Plots data={data} options={options} onOpen={onOpen} />
+      <Plots
+        data={data}
+        options={options}
+        onOpen={onOpen}
+        norm={norm?.label ?? ""}
+        setNorm={setNorm}
+      />
     </PlotsPending>
   );
 }
@@ -102,15 +129,28 @@ function Plots({
   data,
   options,
   onOpen,
+  norm,
+  setNorm,
 }: {
   data: KdData;
   options: KdPlotsOptions;
   onOpen?: (contributionId: string) => void;
+  /** The reference pattern's label; "" = not normalized. */
+  norm: string;
+  setNorm: (label: string) => void;
 }) {
   const colors = usePlotColors();
   // The plot, its coloring, coordination and error bars are settings of the
   // saved search (a shared link keeps them).
-  const [view, setView] = useSearchSetting<View>("kd-plots.view", "spider", isString);
+  const views = viewNames(options.quantity).filter(([key]) => options.views.includes(key));
+  const [viewSetting, setView] = useSearchSetting<View>(
+    "kd-plots.view",
+    views[0]?.[0] ?? "spider",
+    isString,
+  );
+  const view = views.some(([key]) => key === viewSetting)
+    ? viewSetting
+    : (views[0]?.[0] ?? "spider");
   const [colorBy, setColorByState] = useSearchSetting<ColorBy>(
     "kd-plots.color",
     options.pattern_columns[0] ?? "contribution",
@@ -135,9 +175,27 @@ function Plots({
   const [lines, setLines] = useSearchSetting("kd-plots.lines", true, isBoolean);
 
   const { groups, of } = useMemo(() => groupPatterns(data.patterns, colorBy), [data, colorBy]);
+  const axis = useMemo(() => {
+    const quantity = options.quantity;
+    if (norm) return { name: `${quantity} / ${norm}`, unity: "1" as string | null };
+    const unit = options.unit ? ` (${options.to_unit})` : "";
+    return { name: `${quantity}${unit}`, unity: options.unity_line ? `${quantity} = 1` : null };
+  }, [options, norm]);
   const ctx = useMemo<ChartContext>(
-    () => ({ data, groups, of, hidden, errors, lines, colors, labels: options.labels }),
-    [data, groups, of, hidden, errors, lines, colors, options.labels],
+    () => ({
+      data,
+      groups,
+      of,
+      hidden,
+      errors,
+      lines,
+      colors,
+      labels: options.labels,
+      quantity: options.quantity,
+      axis,
+      plotUnit: norm ? `× ${norm}` : options.unit ? options.to_unit : "",
+    }),
+    [data, groups, of, hidden, errors, lines, colors, options, axis, norm],
   );
 
   const open = useCallback(
@@ -169,7 +227,7 @@ function Plots({
             aria-label="Plot"
             className="flex overflow-hidden rounded-sm border border-gray-300"
           >
-            {VIEWS.map(([key, label]) => (
+            {views.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -205,6 +263,17 @@ function Plots({
                 ]}
               />
             )}
+            {options.normalizations.length > 0 && view !== "onuma" && (
+              <Select
+                label="Normalized to"
+                value={norm}
+                onChange={setNorm}
+                choices={[
+                  ["", "None"],
+                  ...options.normalizations.map((n): [string, string] => [n.label, n.label]),
+                ]}
+              />
+            )}
             <Select label="Color by" value={colorBy} onChange={setColorBy} choices={colorChoices} />
             {view !== "distribution" && (
               <label className="flex items-center gap-1 text-[13px] text-gray-600">
@@ -234,7 +303,7 @@ function Plots({
           {view === "onuma" && <OnumaDiagram ctx={ctx} cn={cn} onClick={open} />}
           {view === "distribution" && <Distribution ctx={ctx} order={order} onClick={open} />}
         </div>
-        <Notes data={data} view={view} order={order} cn={cn} />
+        <Notes data={data} view={view} order={order} cn={cn} options={options} norm={norm} />
       </section>
     </div>
   );
@@ -315,12 +384,17 @@ function Notes({
   view,
   order,
   cn,
+  options,
+  norm,
 }: {
   data: KdData;
   view: View;
   order: ElementOrder;
   cn: Coordination;
+  options: KdPlotsOptions;
+  norm: string;
 }) {
+  const q = options.quantity;
   const notes: ReactNode[] = [];
   const fixed = ORDERS.find(([key]) => key === order)?.[2];
   if (view !== "onuma" && fixed) {
@@ -354,13 +428,43 @@ function Notes({
   if (view !== "distribution")
     notes.push(
       <>
-        Filled points are Kd values; hollow points are the geometric middle of a Kd range (or its
-        one given end). Error bars are Kd ± σ or the range.
+        Filled points are {q} values; hollow points are the geometric middle of a {q} range (or its
+        one given end). Error bars are {q} ± σ or the range.
       </>,
     );
-  else notes.push(<>Each element's black tick is the median Kd of the shown rows.</>);
+  else notes.push(<>Each element's black tick is the median {q} of the shown rows.</>);
+  if (options.unit)
+    notes.push(
+      <>
+        Values are converted to {options.to_unit}; a wt%ox value is its oxide's (Fe as FeO, H as
+        H₂O, C as CO₂, S as SO₃) converted to the element.
+      </>,
+    );
+  if (norm)
+    notes.push(
+      <>
+        Each value is divided by the {norm} value of its element (the median of that reference's
+        values, converted alike).
+      </>,
+    );
+  if (data.skipped.noUnit.size)
+    notes.push(
+      <>
+        Not converted to {options.to_unit}: {list(data.skipped.noUnit)}.
+      </>,
+    );
+  if (data.skipped.noReference.size)
+    notes.push(
+      <>
+        Not in the {norm} reference: {list(data.skipped.noReference)}.
+      </>,
+    );
   if (data.skipped.noValue)
-    notes.push(<>{data.skipped.noValue.toLocaleString()} rows have no positive Kd or range.</>);
+    notes.push(
+      <>
+        {data.skipped.noValue.toLocaleString()} rows have no positive {q} or range.
+      </>,
+    );
   if (data.skipped.unknown.size)
     notes.push(<>Not an element symbol: {list(data.skipped.unknown)}.</>);
   if (data.truncated)
@@ -404,6 +508,12 @@ interface ChartContext {
   lines: boolean;
   colors: PlotColors;
   labels: Record<string, string>;
+  /** What the values are ("Kd"). */
+  quantity: string;
+  /** The y axis's name, and the dashed line at 1's label (null: none). */
+  axis: { name: string; unity: string | null };
+  /** The plotted values' unit when they are not the row's own ("ppm", "× CI"). */
+  plotUnit: string;
 }
 
 const nf = (v: number) => {
@@ -436,10 +546,10 @@ function decade(v: number): string {
   return `10${exponent < 0 ? "⁻" : ""}${digits}`;
 }
 
-function kdAxis([min, max]: [number, number]) {
+function kdAxis(ctx: ChartContext, [min, max]: [number, number]) {
   return {
     type: "log",
-    name: "Kd",
+    name: ctx.axis.name,
     nameLocation: "middle",
     nameGap: 44,
     nameTextStyle: { color: pc().text, fontSize: 12 },
@@ -453,20 +563,31 @@ function kdAxis([min, max]: [number, number]) {
   };
 }
 
-/** A dashed Kd = 1 line: compatible above, incompatible below. */
-const unityLine = (c: PlotColors) => ({
-  type: "line",
-  data: [],
-  silent: true,
-  markLine: {
-    silent: true,
-    symbol: "none",
-    lineStyle: { color: c.reference, type: "dashed", width: 1 },
-    // Past the plot's right edge, clear of the points.
-    label: { formatter: "Kd = 1", color: c.text, fontSize: 11, position: "end" },
-    data: [{ yAxis: 1 }],
-  },
-});
+/** A dashed Kd = 1 line (compatible above, incompatible below), or the
+ * reference's level when normalized; none for plain concentrations. */
+const unityLine = (ctx: ChartContext): Record<string, unknown>[] =>
+  ctx.axis.unity === null
+    ? []
+    : [
+        {
+          type: "line",
+          data: [],
+          silent: true,
+          markLine: {
+            silent: true,
+            symbol: "none",
+            lineStyle: { color: ctx.colors.reference, type: "dashed", width: 1 },
+            // Past the plot's right edge, clear of the points.
+            label: {
+              formatter: ctx.axis.unity,
+              color: ctx.colors.text,
+              fontSize: 11,
+              position: "end",
+            },
+            data: [{ yAxis: 1 }],
+          },
+        },
+      ];
 
 function tooltip(ctx: ChartContext) {
   const c = ctx.colors;
@@ -486,10 +607,16 @@ function tooltip(ctx: ChartContext) {
 
 function rowTooltip(row: KdRow, ctx: ChartContext): string {
   const pattern = ctx.data.patterns[row.pattern];
+  const q = escapeHtml(ctx.quantity);
+  const unit = row.unit ? ` ${escapeHtml(row.unit)}` : "";
   const kd =
     row.kd !== undefined
-      ? `Kd ${nf(row.kd)}${row.sigma ? ` ± ${nf(row.sigma)}` : ""}`
-      : `Kd ${row.low !== undefined ? nf(row.low) : "?"} – ${row.high !== undefined ? nf(row.high) : "?"}`;
+      ? `${q} ${nf(row.kd)}${row.sigma ? ` ± ${nf(row.sigma)}` : ""}${unit}`
+      : `${q} ${row.low !== undefined ? nf(row.low) : "?"} – ${row.high !== undefined ? nf(row.high) : "?"}${unit}`;
+  const plotted =
+    ctx.plotUnit && row.scale !== 1
+      ? `<br/>Plotted: ${nf(row.value)} ${escapeHtml(ctx.plotUnit)}`
+      : "";
   const range =
     row.kd !== undefined && (row.low !== undefined || row.high !== undefined)
       ? ` (range ${row.low !== undefined ? nf(row.low) : "?"} – ${row.high !== undefined ? nf(row.high) : "?"})`
@@ -498,7 +625,7 @@ function rowTooltip(row: KdRow, ctx: ChartContext): string {
     .filter(([, v]) => v)
     .map(([c, v]) => `${escapeHtml(ctx.labels[c] ?? c)}: ${escapeHtml(v)}`);
   return [
-    `<b>${escapeHtml(row.element.symbol)}</b> ${kd}${range}`,
+    `<b>${escapeHtml(row.element.symbol)}</b> ${kd}${range}${plotted}`,
     ...attrs,
     `${escapeHtml(row.citation ?? "Contribution")} (${escapeHtml(row.contribution)})${
       pattern && pattern.part > 1 ? `, set ${pattern.part}` : ""
@@ -589,7 +716,7 @@ function SpiderDiagram({
     const c = ctx.colors;
     const at = new Map(elements.map((s, i) => [s, i]));
     const patterns = shownPatterns(ctx);
-    const series: Record<string, unknown>[] = [unityLine(c)];
+    const series: Record<string, unknown>[] = [...unityLine(ctx)];
     const plotted: KdRow[] = [];
     const bars = new Map<number, KdRow[]>();
     for (const p of patterns) {
@@ -640,7 +767,7 @@ function SpiderDiagram({
         axisTick: { alignWithLabel: true },
         axisLabel: categoryLabels(c, elements.length),
       },
-      yAxis: kdAxis(logExtent(ends.filter((v): v is number => v !== undefined))),
+      yAxis: kdAxis(ctx, logExtent(ends.filter((v): v is number => v !== undefined))),
       series,
     } as EChartsOption;
   }, [ctx, elements]);
@@ -691,7 +818,7 @@ function OnumaDiagram({
     const patterns = shownPatterns(ctx);
     const rows = patterns.flatMap((p) => p.rows.filter((r) => radiusOf(r) !== undefined));
     const labelled = rows.length <= 150;
-    const series: Record<string, unknown>[] = [unityLine(c)];
+    const series: Record<string, unknown>[] = [...unityLine(ctx)];
     // A curve per pattern and valence, through its elements by radius.
     for (const p of ctx.lines ? patterns : []) {
       const g = ctx.groups[ctx.of[p.index]];
@@ -769,7 +896,7 @@ function OnumaDiagram({
         axisLabel: { color: c.text, fontSize: 11, formatter: (v: number) => v.toFixed(1) },
         splitLine: { lineStyle: { color: c.grid } },
       },
-      yAxis: kdAxis(logExtent(ends.filter((v): v is number => v !== undefined))),
+      yAxis: kdAxis(ctx, logExtent(ends.filter((v): v is number => v !== undefined))),
       series,
     } as EChartsOption;
   }, [ctx, cn, radiusOf, valences]);
@@ -841,7 +968,7 @@ function Distribution({
     const at = new Map(elements.map((s, i) => [s, i]));
     const patterns = shownPatterns(ctx);
     const rows = patterns.flatMap((p) => p.rows.filter((r) => at.has(r.element.symbol)));
-    const series: Record<string, unknown>[] = [unityLine(c)];
+    const series: Record<string, unknown>[] = [...unityLine(ctx)];
     const shown = [...new Set(patterns.map((p) => ctx.of[p.index]))].sort((a, b) => b - a);
     for (const gi of shown) {
       const g = ctx.groups[gi];
@@ -910,7 +1037,7 @@ function Distribution({
         },
         { type: "value", show: false, min: -0.5, max: elements.length - 0.5 },
       ],
-      yAxis: kdAxis(logExtent(rows.map((r) => r.value))),
+      yAxis: kdAxis(ctx, logExtent(rows.map((r) => r.value))),
       series: series.map((s) => ({ ...s, xAxisIndex: 1 })),
     } as EChartsOption;
   }, [ctx, elements]);

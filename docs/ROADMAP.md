@@ -614,10 +614,13 @@ the same API authorization checks.
       reservoir (legacy ID kept), its element / isotope / ratio values as rows, each
       with its reference's DOI from the ERR pages; mirrored by
       `configurations/sources/rd.py` from the legacy pages (`legacy.kind: script`);
-      periodic-table plugin; `publish.web: false`. Next: redirect
+      periodic-table plugin; `publish.web: false`. 2026-12-15: the Reservoir
+      filter draws the legacy reservoir hierarchy as a cross-section of the Earth
+      (`earth-section`), Isotope and Ratio are separate filters (`column-split`), and
+      KdD's `kd-plots` plots RD's concentrations (ppm, normalizable). Next: redirect
       `earthref.org/GERMRD/<id>/` to the contribution once it is public, name the
-      `¿` Pb isotope parameters (configurations/rd/README.md), a reservoir
-      comparison (spider) plot plugin, and links to the KdD partition coefficients.
+      `¿` Pb isotope parameters (configurations/rd/README.md), and links to the KdD
+      partition coefficients.
 
 Acceptance: a fresh checkout starts and seeds selected nodes in Docker without
 MARFIK/AWS access, supports local login/edit/upload/undo/search, and repeats seed

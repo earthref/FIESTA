@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 import { assetUrl, PORTAL } from "../lib/base";
 import { useNodeConfig } from "../lib/config";
-import { EARTHREF, FIESTA_PORTAL, portalUrl, usePortalIdentity } from "../lib/portals";
+import { FIESTA_PORTAL, fiestaHomeUrl, usePortalIdentity } from "../lib/portals";
 import { NodeMark } from "./node-mark";
 
 // The legacy page-logo square: 1.5em of 2.75em on the 14px body.
@@ -33,7 +33,7 @@ export function NodeHeader() {
   const config = portal ? FIESTA_PORTAL : nodeConfig;
 
   // Home of the identity shown: the router's "/" on the portal and in a node;
-  // References or Users under a node link out to the EarthRef entry instead.
+  // References or Users under a node link out to the FIESTA portal home instead.
   const home = (
     className: string,
     label: string | undefined,
@@ -41,12 +41,7 @@ export function NodeHeader() {
     style?: CSSProperties,
   ) =>
     portal && !PORTAL ? (
-      <a
-        href={portalUrl(EARTHREF, nodeConfig?.deployment_nodes)}
-        aria-label={label}
-        className={className}
-        style={style}
-      >
+      <a href={fiestaHomeUrl()} aria-label={label} className={className} style={style}>
         {children}
       </a>
     ) : (
