@@ -5,7 +5,7 @@ registrations, production access, and product judgement calls. A "you'll need to
 set X" said in chat and not written here is lost by the next session.
 Maintained by `/operator-todo`. Never put a secret VALUE here, only its name.
 
-Last updated: 2026-11-29
+Last updated: 2026-12-29
 
 ## A — Decisions
 
@@ -188,6 +188,37 @@ Last updated: 2026-11-29
       References grid sorted by MagIC, rows with a count above 1. Versions whose parent is
       missing from the legacy index (9595, 8065, 8011, 7551 here) were imported unlinked
       by design.
+
+## 2026-12-29 — Legacy Meteor apps: server-side sessions
+
+The MagIC, CDR, KArAr and KdD Meteor apps trusted the contributor and user IDs the
+browser passed to their server methods. Since 2026-12-29 (MagIC PR 656, CDR PR 2,
+KArAr PR 17, KDD PR 2, deployed to production the same day) logging in returns a
+signed session and every method is checked against it (`server/methods/auth.js`,
+`guards.js` in each repo). Claude verified the deployed apps refuse anonymous calls;
+it could not log in as a real user.
+
+- [ ] **Log in on the live site, by password and by ORCID**, then open Private
+      Contributions and the account panel, on MagIC and on one other app. A failure
+      here blocks every contributor: revert the merge commit on `main` to redeploy
+      the previous version.
+- [ ] **Upload, validate and activate one contribution on the live MagIC site**, and
+      open a private contribution through its share link while logged out. These
+      paths were only tested as refusals, never as a real write.
+- [ ] **Check for earlier misuse.** Look in the `er_users` index for accounts whose
+      email, handle or password changed unexpectedly, and compare contribution
+      counts per node against the S3 buckets. Deleting through the old method
+      removed search documents only, so the files are still in S3.
+- [ ] **Confirm a restorable snapshot of `er_users`** and of each node index exists.
+- [ ] **Decide the production admins.** `admins: ["handle", ...]` in each app's
+      `settings.json` on MARFIK; without it nobody can deactivate a contribution or
+      edit another contributor's private contribution on the live sites (a
+      development server still can). Optional.
+- [ ] **Nick's FIESTA-API patches** (protect published contributions, bulk upload,
+      safe contribution IDs) are not applied; review them separately.
+- [ ] Known gaps left open: PmagPy plot images of a private contribution are still
+      readable by contribution ID, and KArAr's `esGetMeasurementsForExperiment`
+      reads by experiment name without a contribution check.
 
 ## 2026-12-04 — CDR cruise on sections and measurements
 
