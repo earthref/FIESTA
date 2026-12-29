@@ -166,7 +166,11 @@ async def test_v1_lives_outside_the_v2_schema(app, client):
     yaml = await client.get("/v1/openapi.yaml")
     assert yaml.status_code == 200 and yaml.text.startswith("openapi: 3.0.1")
     assert "/v1/{repository}/private/search/{table}" in yaml.text
+    assert "version: '1.3.2'" in yaml.text and "published_since" in yaml.text
     assert (await client.get("/openapi.yaml")).text == yaml.text
+    scalar = await client.get("/v1/docs")
+    assert scalar.status_code == 200 and scalar.headers["content-type"].startswith("text/html")
+    assert 'data-url="openapi.yaml"' in scalar.text
     for path in ("/v1", "/v1/", "/v1/index.html"):
         page = await client.get(path)
         assert page.status_code == 200 and "/v1/openapi.yaml" in page.text, path
@@ -311,12 +315,14 @@ async def test_public_search_keeps_the_legacy_page_shape(app, client):
         "queries": [],
         "results": [
             {
+                "contribution_id": 42,
                 "id": 42,
                 "version": 1,
                 "timestamp": "2026-09-13T00:00:00+00:00",
                 "data_model_version": "3.0",
             },
             {
+                "contribution_id": 41,
                 "id": 41,
                 "version": 1,
                 "timestamp": "2026-09-13T00:00:00+00:00",
@@ -357,11 +363,18 @@ async def test_public_search_keeps_the_legacy_page_shape(app, client):
     assert {"query_string": {"query": "Hawaii", "default_operator": "AND"}} in must
     assert {"exists": {"field": "summary._all.lat"}} in must
     assert body["query"]["bool"]["must_not"] == [{"exists": {"field": "summary._all.age"}}]
+    assert not [clause for clause in must if "range" in clause]
+
+    # `published_since` (legacy 1.3.1) bounds the contribution timestamp.
+    await client.get("/v1/MagIC/search/contributions?published_since=2026-01-01")
+    assert {
+        "range": {"summary.contribution.timestamp": {"gte": "2026-01-01"}}
+    } in app.state.search.bodies[-1]["query"]["bool"]["must"]
 
 
 async def test_public_search_flattens_rows_and_answers_204_when_empty(app, client):
     app.state.session = FakeSession(rows=[contribution(id=42)])
-    rows = [{"site": "S1"}, {"site": "S2"}]
+    rows = [{"site": "S1"}, {"site": "S2", "contribution_id": 7}]
     app.state.search = FakeSearch(
         hits=[
             {"_source": {"summary": {"contribution": {"id": 42}}, "rows": rows[:1]}},
@@ -370,7 +383,11 @@ async def test_public_search_flattens_rows_and_answers_204_when_empty(app, clien
     )
     sites = await client.get("/v1/MagIC/search/sites")
     assert sites.status_code == 200
-    assert sites.json()["table"] == "sites" and sites.json()["results"] == rows
+    # Each row leads with its contribution's id unless it carries its own.
+    assert sites.json()["table"] == "sites" and sites.json()["results"] == [
+        {"contribution_id": 42, "site": "S1"},
+        {"contribution_id": 7, "site": "S2"},
+    ]
     # The legacy `experiments` level is FIESTA's measurement rows.
     await client.get("/v1/MagIC/search/experiments")
     assert {"term": {"type": "measurements"}} in app.state.search.bodies[-1]["query"]["bool"][

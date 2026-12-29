@@ -4,8 +4,9 @@ Ported from old-backend/v1 (Koa + openapi-backend over OpenSearch) onto
 FIESTA's Postgres-owned contributions, revision service and search
 projection. The surface is frozen: the same paths, query parameters,
 Accept negotiation, HTTP Basic auth and `{"errors": [{"message": ...}]}`
-error bodies as `fiesta/apps/v1_openapi.yaml` (the published
-old-backend/public/v1/openapi.yaml, served at /v1/openapi.yaml). New
+error bodies as `fiesta/apps/v1_openapi.yaml` (the published 1.3.2
+document, FIESTA-API's src/public/v1/openapi.yaml, served at
+/v1/openapi.yaml). New
 behaviour goes into /v2; the deliberate differences from the legacy code
 are listed under "Legacy v1" in docs/api.md.
 """
@@ -36,7 +37,7 @@ from fastapi.exception_handlers import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_redoc_html
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from opensearchpy.exceptions import NotFoundError, OpenSearchException
 from sqlalchemy import func, select
@@ -60,6 +61,7 @@ from fiesta.services.revisions import locked, revision_file, save_revision, snap
 from fiesta.storage import Storage, file_key
 
 OPENAPI_YAML = Path(__file__).resolve().parent.parent / "v1_openapi.yaml"
+DOCS_HTML = OPENAPI_YAML.with_name("v1_docs.html")  # the legacy Scalar page, as published
 NOT_RECOGNIZED = "Username or password is not recognized."
 NOT_DEFINED = (
     "Path '{path}' is not defined for this API. See https://api.earthref.org for more information."
@@ -380,19 +382,21 @@ async def run_search(node: NodeConfig, body: dict) -> tuple[int, list[dict]]:
     return total, hits["hits"]
 
 
-def shape_results(hits: list[dict], table: str) -> list:
+def shape_results(hits: list[dict], table: str, *, contribution_id: bool = False) -> list:
     """Contribution rows are `summary.contribution` without the workflow
-    (`_`-prefixed) fields; every other table is the flattened `rows`."""
-    if table == "contribution":
-        return [
-            {
-                k: v
-                for k, v in h["_source"].get("summary", {}).get("contribution", {}).items()
-                if not k.startswith("_")
-            }
-            for h in hits
-        ]
-    return [row for h in hits for row in h["_source"].get("rows", [])]
+    (`_`-prefixed) fields; every other table is the flattened `rows`. Public
+    search leads every result with its `contribution_id` (legacy 1.3.x); a
+    row's own value wins, as it did there."""
+    results = []
+    for h in hits:
+        source = h["_source"]
+        summary = source.get("summary", {}).get("contribution", {})
+        lead = {"contribution_id": summary.get("id")} if contribution_id else {}
+        if table == "contribution":
+            results.append({**lead, **{k: v for k, v in summary.items() if not k.startswith("_")}})
+        else:
+            results += [{**lead, **row} for row in source.get("rows", [])]
+    return results
 
 
 async def _search_page(
@@ -406,6 +410,8 @@ async def _search_page(
     exists: list[str] = (),
     not_exists: list[str] = (),
     and_operator: bool = True,
+    must_extra: list[dict] = (),
+    contribution_id: bool = False,
     extra: dict | None = None,
 ) -> Response:
     table = TABLE_ALIASES.get(table, table)
@@ -420,6 +426,7 @@ async def _search_page(
             exists=exists,
             not_exists=not_exists,
             and_operator=and_operator,
+            must_extra=must_extra,
         ),
     )
     if total <= 0:
@@ -432,7 +439,7 @@ async def _search_page(
             "from": from_,
             "queries": queries,
             **(extra or {}),
-            "results": shape_results(hits, table),
+            "results": shape_results(hits, table, contribution_id=contribution_id),
         }
     )
 
@@ -494,6 +501,12 @@ async def docs(request: Request):
         openapi_url=request.scope.get("root_path", "") + "/v1/openapi.yaml",
         title="EarthRef.org FIESTA API",
     )
+
+
+@router.get("/v1/docs")
+async def scalar_docs() -> HTMLResponse:
+    # Its `data-url="openapi.yaml"` resolves beside it, to /v1/openapi.yaml.
+    return HTMLResponse(DOCS_HTML.read_text())
 
 
 @router.get("/openapi.yaml")
@@ -631,8 +644,10 @@ async def public_search(
     query: Annotated[list[str] | None, Query()] = None,
     included_columns: Annotated[list[str] | None, Query()] = None,
     missing_columns: Annotated[list[str] | None, Query()] = None,
+    published_since: str | None = None,
 ):
     ids = {c.id for c in await public_contributions(session, node)}
+    since = [{"range": {"summary.contribution.timestamp": {"gte": published_since}}}]
     return await _search_page(
         node,
         table=table,
@@ -642,6 +657,8 @@ async def public_search(
         ids=ids,
         exists=included_columns or [],
         not_exists=missing_columns or [],
+        must_extra=since if published_since else [],
+        contribution_id=True,
     )
 
 
