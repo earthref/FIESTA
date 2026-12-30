@@ -202,18 +202,20 @@ it could not log in as a real user.
       Contributions and the account panel, on MagIC and on one other app. A failure
       here blocks every contributor: revert the merge commit on `main` to redeploy
       the previous version.
-- [ ] **Upload, validate and activate one contribution on the live MagIC site**, and
-      open a private contribution through its share link while logged out. These
-      paths were only tested as refusals, never as a real write.
+- [x] **Upload and validate one contribution on the live MagIC site.** Done
+      2026-12-29 by Rupert (contribution 21031).
+- [ ] **Activate one contribution on the live MagIC site**, and open a private
+      contribution through its share link while logged out. These paths were only
+      tested as refusals, never for real.
 - [ ] **Check for earlier misuse.** Look in the `er_users` index for accounts whose
       email, handle or password changed unexpectedly, and compare contribution
       counts per node against the S3 buckets. Deleting through the old method
       removed search documents only, so the files are still in S3.
 - [ ] **Confirm a restorable snapshot of `er_users`** and of each node index exists.
-- [ ] **Decide the production admins.** `admins: ["handle", ...]` in each app's
-      `settings.json` on MARFIK; without it nobody can deactivate a contribution or
-      edit another contributor's private contribution on the live sites (a
-      development server still can). Optional.
+- [x] **Production admins on the Meteor apps.** Decided 2026-12-29: none. Admin
+      actions wait for FIESTA; `settings.admins` stays unset, so on the live Meteor
+      sites nobody can deactivate a contribution or edit another contributor's
+      private one (a development server still can).
 - [ ] **Nick's FIESTA-API patches** (protect published contributions, bulk upload,
       safe contribution IDs) are not applied; review them separately.
 - [ ] Known gaps left open: PmagPy plot images of a private contribution are still
