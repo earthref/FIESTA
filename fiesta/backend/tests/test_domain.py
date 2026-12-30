@@ -3256,9 +3256,12 @@ def test_reference_fetch_rate_limited():
         request = httpx.Request("GET", refs.CROSSREF + "10.1/x")
         return httpx.Response(status, headers=headers or {}, request=request)
 
-    for headers, wait in (({"Retry-After": "120"}, 120), ({}, refs.RATE_LIMIT_WAIT),
-                          ({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, refs.RATE_LIMIT_WAIT),
-                          ({"Retry-After": "86400"}, refs.MAX_WAIT)):
+    for headers, wait in (
+        ({"Retry-After": "120"}, 120),
+        ({}, refs.RATE_LIMIT_WAIT),
+        ({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, refs.RATE_LIMIT_WAIT),
+        ({"Retry-After": "86400"}, refs.MAX_WAIT),
+    ):
         with pytest.raises(refs.RateLimited) as caught:
             refs._raise_for(answer(429, headers))
         assert caught.value.wait == wait
@@ -3497,6 +3500,48 @@ def test_matching_row_finds_a_search_rows_place_in_the_file():
     assert matching_row(rows, {"site": "A", "description": ""}) == 1
     assert matching_row(rows, {"site": "C"}) is None
     assert matching_row([], {"site": "A"}) is None
+
+
+def test_rename_columns_writes_a_renamed_column_under_its_current_name():
+    from fiesta.domain.parse import canonical_text, rename_columns
+
+    model = {
+        "tables": {
+            "contribution": {"columns": {"id": {}}},
+            "steps": {
+                "columns": {
+                    "row_id": {},
+                    "step": {},
+                    "percent": {"former_names": ["fraction"]},
+                }
+            },
+            "other": {"columns": {"fraction": {}}},
+        }
+    }
+    text = "tab\tsteps\nstep\tfraction\textra\nA\t1\tx\n>>>>>>>>>>\ntab\tother\nfraction\n2\n"
+    renamed = rename_columns(text, model)
+    # Only the header of the table that renamed the column changes.
+    assert renamed.split("\n")[1] == "step\tpercent\textra"
+    assert renamed.split("\n")[5] == "fraction"
+    assert len(renamed.split("\n")) == len(text.split("\n"))
+    assert parse_text(renamed).tables["steps"] == [{"step": "A", "percent": "1", "extra": "x"}]
+    assert rename_columns(renamed, model) == renamed
+    # A file with both names keeps both: the current column is never overwritten.
+    both = "tab\tsteps\nfraction\tpercent\n1\t2\n"
+    assert rename_columns(both, model) == both
+    # A save renames and stamps.
+    assert canonical_text(text, 7, model).split("\n")[1] == "row_id\tstep\tpercent\textra"
+
+
+def test_karar_measurement_percent_columns_take_their_former_names():
+    from fiesta.domain.parse import rename_columns
+
+    node = load_deployment(CONFIG_DIR / "karar.yaml").node_for("karar")
+    model = node.load_data_model(node.data_model.latest)
+    text = "tab\tmeasurements\nmeasurement\tfraction_40ar_radiogenic\tfraction_39ar_k\nA\t75\t12\n"
+    assert rename_columns(text, model).split("\n")[1] == (
+        "measurement\tpercent_40ar_radiogenic\tpercent_39ar_k"
+    )
 
 
 def test_every_row_has_a_core_id_that_stamp_ids_writes():

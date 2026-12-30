@@ -162,6 +162,14 @@ revision and keeps the old one; a published contribution's `published_revision` 
 its legacy-import checkpoint move to the new head, so it stays published and a later
 `sync-legacy` still applies (the importer treats `stamp-ids` like its own events).
 
+A data model may rename a column without a new version: the column lists the names it
+had in `former_names`, and every save writes a header using one of them under the
+current name (`fiesta.domain.parse.rename_columns`; a download does the same for a file
+not yet saved again). Files stored under the old name are brought over by the same
+`fiesta stamp-ids --apply` + `fiesta drain-outbox`; until then the search index, table
+pages and plugins do not see the renamed column's values (KArAr `measurements`
+`percent_40ar_radiogenic` / `percent_39ar_k`, 2026-12-29).
+
 The legacy importer consumes explicit JSON inventory snapshots. Generate the schema
 from `fiesta.services.legacy.Inventory.model_json_schema()`. A minimal record is:
 

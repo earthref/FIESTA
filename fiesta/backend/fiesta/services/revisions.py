@@ -137,7 +137,7 @@ async def save_revision(
     if canonical_bytes:
         import re
 
-        from fiesta.domain.parse import ParseError, parse_text, stamp_ids
+        from fiesta.domain.parse import ParseError, canonical_text, parse_text
         from fiesta.domain.validate import guess_data_model_version
 
         try:
@@ -145,9 +145,10 @@ async def save_revision(
             parsed = parse_text(text)
             snapshot["data_model_version"] = guess_data_model_version(node, parsed)
             # Every write path (upload, editing, /v1, legacy import, new version)
-            # stores the canonical file with its download-only identifiers.
+            # stores the canonical file with its download-only identifiers, and
+            # its columns under the names the data model gives them now.
             model = node.load_data_model(snapshot["data_model_version"])
-            files[snapshot["canonical"]] = stamp_ids(text, contribution.id, model).encode()
+            files[snapshot["canonical"]] = canonical_text(text, contribution.id, model).encode()
             rows = parsed.tables.get("contribution", [])
             reference = rows[0].get("reference", "") if rows else ""
             if (
@@ -237,13 +238,15 @@ async def revision_file(session, node, contribution, name=None, revision_id=None
 
 
 async def stamp_ids_revision(session, node, contribution, *, apply=True):
-    """Backfill a stored canonical file that predates `stamp_ids`: save it again
-    (a new revision, history kept) so it gains its download-only identifiers.
+    """Backfill a stored canonical file that predates `stamp_ids` or a column
+    its data model has since renamed (`former_names`): save it again (a new
+    revision, history kept) so it gains its download-only identifiers and its
+    columns' current names.
     A published contribution's pointer and a legacy-import checkpoint follow the
     new head, so the contribution stays published and re-syncable. Returns True
     when the file needs (or received) the identifiers."""
     from fiesta.db.models import LegacyImport
-    from fiesta.domain.parse import ParseError, parse_text, stamp_ids
+    from fiesta.domain.parse import ParseError, canonical_text, parse_text
     from fiesta.domain.validate import guess_data_model_version
 
     head = contribution.head_revision
@@ -255,7 +258,7 @@ async def stamp_ids_revision(session, node, contribution, *, apply=True):
         model = node.load_data_model(guess_data_model_version(node, parse_text(text)))
     except (ParseError, UnicodeDecodeError):
         return False  # stored as sent; the validation report already says why
-    if stamp_ids(text, contribution.id, model) == text:
+    if canonical_text(text, contribution.id, model) == text:
         return False
     if not apply:
         return True

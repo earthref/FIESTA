@@ -164,6 +164,53 @@ def block_tables(text: str) -> list[str]:
     return names
 
 
+def rename_columns(text: str, model: dict) -> str:
+    """TEXT with every column a data model has renamed within its version
+    written under its current name. A column of the model lists the names it
+    had before in `former_names`; a header naming one of them, in a table that
+    does not also have the current column, is rewritten. Only column-header
+    lines change, so the lines of the result are those of TEXT. Call it only
+    on text that `parse_text` accepts."""
+    renames: dict[str, dict[str, str]] = {}
+    for table, table_def in model.get("tables", {}).items():
+        columns = table_def.get("columns", {})
+        for column, column_def in columns.items():
+            for former in column_def.get("former_names") or []:
+                if former not in columns:
+                    renames.setdefault(table, {})[former] = column
+    if not renames:
+        return text
+    lines = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    state, table, changed = "table", "", False
+    for n, line in enumerate(lines):
+        if line.startswith(">>>"):
+            state = "table"
+        elif not line.strip():
+            continue
+        elif state == "table":
+            header = line.split("\t")
+            table = header[1].strip() if len(header) > 1 else ""
+            state = "columns"
+        elif state == "columns":
+            state = "rows"
+            cells = line.split("\t")
+            present = {c.strip() for c in cells}
+            for i, cell in enumerate(cells):
+                current = renames.get(table, {}).get(cell.strip())
+                if current and current not in present:
+                    cells[i] = current
+                    present.add(current)
+                    changed = True
+            lines[n] = "\t".join(cells)
+    return "\n".join(lines) if changed else text
+
+
+def canonical_text(text: str, contribution_id: int, model: dict) -> str:
+    """The text every save stores for TEXT: its columns under their current
+    names (`rename_columns`) and its download-only identifiers (`stamp_ids`)."""
+    return stamp_ids(rename_columns(text, model), contribution_id, model)
+
+
 def stamp_ids(text: str, contribution_id: int, model: dict) -> str:
     """Write the download-only identifiers into a contribution's text: the
     `contribution` table's `id`, and in every other table `contribution_id`

@@ -26,9 +26,9 @@ the BOM, line-ending and separator fixes but no metadata.
 from fiesta.domain.parse import (
     TABLE_SEPARATOR,
     ParseError,
+    canonical_text,
     parse_text,
     set_table_values,
-    stamp_ids,
 )
 
 BOM = "﻿"
@@ -117,7 +117,7 @@ def prepare_download(raw: bytes, model: dict, record: dict[str, object]) -> byte
         # Stamped before the stray rows go: parse_text counts a stray `>` row
         # as a row, so every other row keeps the row_id its row links use
         # (ParsedContribution.row_ids).
-        text = clean_text(text, stamp_ids(text, int(record["id"]), model))
+        text = clean_text(text, canonical_text(text, int(record["id"]), model))
         stamped = True
     else:
         text = clean_text(text)
@@ -127,7 +127,7 @@ def prepare_download(raw: bytes, model: dict, record: dict[str, object]) -> byte
         if not _parses(text):
             return text.encode()
         if record.get("id"):
-            text = stamp_ids(text, int(record["id"]), model)
+            text = canonical_text(text, int(record["id"]), model)
     if values:
         text = set_table_values(text, "contribution", values)
     return (text if text.endswith("\n") else text + "\n").encode()

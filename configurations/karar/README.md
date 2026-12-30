@@ -12,6 +12,11 @@ Configuration: [`../karar.yaml`](../karar.yaml).
 
 Version 1.0 in `data_models/`.
 
+`measurements.percent_40ar_radiogenic` and `percent_39ar_k` (both 0–100) were
+`fraction_40ar_radiogenic` and `fraction_39ar_k` until 2026-12-29 (A. Koppers; renamed
+within 1.0). Their `former_names` keep files written with the old names loading: a save
+writes the new header (docs/storage-and-migration.md).
+
 ## Vocabularies
 
 `controlled_vocabularies.json` and `suggested_vocabularies.json`.

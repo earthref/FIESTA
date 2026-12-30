@@ -587,7 +587,8 @@ def backfill_revisions():
 @app.command("stamp-ids")
 def stamp_ids_command(apply: bool = False):
     """Backfill download-only contribution_id/row_id into stored contribution files
-    saved before every save wrote them (dry run unless --apply; one commit each)."""
+    saved before every save wrote them, and the current names of columns their data
+    model has since renamed (dry run unless --apply; one commit each)."""
     from sqlalchemy import select
 
     from fiesta.db.models import Contribution
