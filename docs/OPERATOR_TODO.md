@@ -202,6 +202,7 @@ Last updated: 2026-12-29
   one `precent_40ar_radiogenic`). Meteor has no old-name fallback: contributions already
   stored with the old headers need their files and `karar` index documents rewritten, or
   the two columns stop showing there. FIESTA accepts either name from the source sync.
+
 ## 2026-12-29 — Legacy Meteor apps: server-side sessions
 
 The MagIC, CDR, KArAr and KdD Meteor apps trusted the contributor and user IDs the
