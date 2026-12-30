@@ -117,8 +117,8 @@ search:
           label: Step
           columns:
             - { column: temp, label: Temp }
-            - { column: fraction_40ar_radiogenic, label: ⁴⁰Ar* }
-            - { column: fraction_39ar_k, label: ³⁹Ar(K) }
+            - { column: percent_40ar_radiogenic, label: ⁴⁰Ar* }
+            - { column: percent_39ar_k, label: ³⁹Ar(K) }
         - cell: fields
           label: Intercepts
           columns:

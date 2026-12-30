@@ -137,10 +137,10 @@ def test_companion_spectra_are_the_contributed_step_values():
             10,
             4,
             k_ca_ratio="0.5",
-            fraction_40ar_radiogenic="0.8",
+            percent_40ar_radiogenic="0.8",
             corrected_38ar_chlorine="0.2",
         ),
-        _step("B", 2, 10, 2, k_ca_ratio="0.25", fraction_40ar_radiogenic="0.95"),
+        _step("B", 2, 10, 2, k_ca_ratio="0.25", percent_40ar_radiogenic="0.95"),
     ]
     a, b = build_steps(rows)["steps"]
     assert (a["k_ca"], b["k_ca"]) == (0.5, 0.25)
@@ -151,7 +151,7 @@ def test_companion_spectra_are_the_contributed_step_values():
 
 
 def test_percent_radiogenic_is_kept():
-    step = build_steps([_step("A", 1, 10, 1, fraction_40ar_radiogenic="63.4")])["steps"][0]
+    step = build_steps([_step("A", 1, 10, 1, percent_40ar_radiogenic="63.4")])["steps"][0]
     assert step["ar40_rad"] == 63.4
 
 

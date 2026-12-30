@@ -20,7 +20,7 @@ The only arithmetic here is presentation. Each step's share of the
 experiment's ³⁹Ar release is taken from the first ³⁹Ar column that every step
 fills, normalised to 100%. Steps are ordered by `sequence` when every step has
 one; otherwise they keep their order in the file. The companion spectra show
-each step's contributed `k_ca_ratio` and `fraction_40ar_radiogenic` (in
+each step's contributed `k_ca_ratio` and `percent_40ar_radiogenic` (in
 percent, when an experiment gives fractions of 1) and its corrected ³⁸Ar(Cl)
 over ³⁹Ar(K), which is proportional to Cl/K.
 """
@@ -64,11 +64,11 @@ class ArgonOptions(PluginOptions):
 
 
 # The ³⁹Ar release of a step, in order of preference. The first column that
-# every step fills sizes the steps; legacy imports fill fraction_39ar_k with
+# every step fills sizes the steps; legacy imports fill percent_39ar_k with
 # values that do not sum to 100, so the corrected amount comes first.
 AR39_COLUMNS = (
     "corrected_39ar_potassium",
-    "fraction_39ar_k",
+    "percent_39ar_k",
     "relative_abundance_39ar",
     "intercept_39ar",
 )
@@ -254,7 +254,7 @@ def build_steps(rows: list[dict]) -> dict:
                 "inverse": _point(row, "inverse"),
                 "k_ca": to_float(row.get("k_ca_ratio")),
                 "k_ca_sigma": to_float(row.get("k_ca_ratio_sigma")),
-                "ar40_rad": to_float(row.get("fraction_40ar_radiogenic")),
+                "ar40_rad": to_float(row.get("percent_40ar_radiogenic")),
                 "cl_k": _cl_k(row),
             }
         )

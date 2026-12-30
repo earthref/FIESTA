@@ -1,5 +1,5 @@
 {
- "updated_day": "2025:04:01",
+ "updated_day": "2026:12:29",
  "published_day": "2021:03:18",
  "data_model_version": "1.0",
  "tables": {
@@ -3160,30 +3160,40 @@
       "required()"
      ]
     },
-    "fraction_40ar_radiogenic": {
-     "label": "Fraction of Radiogenic ⁴⁰Ar",
+    "percent_40ar_radiogenic": {
+     "label": "Percent of Radiogenic ⁴⁰Ar (in %)",
      "group": "Measurement Step",
      "position": 8,
      "type": "Number",
-     "description": "Fraction of ⁴⁰Ar from radiogenic ⁴⁰K source",
+     "description": "Percent of ⁴⁰Ar from radiogenic ⁴⁰K source (in %)",
      "examples": [
       "75.056859"
      ],
      "validations": [
+      "min(0)",
+      "max(100)",
       "requiredUnlessLegacy()"
+     ],
+     "former_names": [
+      "fraction_40ar_radiogenic"
      ]
     },
-    "fraction_39ar_k": {
-     "label": "Fraction of ³⁹Ar from K",
+    "percent_39ar_k": {
+     "label": "Percent ³⁹Ar of total ³⁹Ar",
      "group": "Measurement Step",
      "position": 9,
      "type": "Number",
-     "description": "Fraction of ³⁹Ar from potassium",
+     "description": "Percent ³⁹Ar of total ³⁹Ar (step size)",
      "examples": [
       "0.699600"
      ],
      "validations": [
+      "min(0)",
+      "max(100)",
       "requiredUnlessLegacy()"
+     ],
+     "former_names": [
+      "fraction_39ar_k"
      ]
     },
     "k_ca_ratio": {
