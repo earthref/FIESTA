@@ -191,17 +191,28 @@ Last updated: 2026-12-29
 
 ## 2026-12-29 — KArAr `percent_40ar_radiogenic` / `percent_39ar_k` (renamed within 1.0)
 
-- [ ] **Bring the stored KArAr files over on dev** once the PR is deployed: with
-  `FIESTA_NODE=karar`, `fiesta stamp-ids` (dry run, lists how many files still say
-  `fraction_40ar_radiogenic` / `fraction_39ar_k`), then `fiesta stamp-ids --apply` and
-  `fiesta drain-outbox`. Each changed contribution gets a new `stamp-ids` revision
-  (history kept). Until this runs, the two columns are missing from KArAr search results,
-  table pages and the ⁴⁰Ar* panel of the plateau plots on dev.
-- [ ] **Meteor KArAr**: merge and deploy the `percent-columns` PR in earthref/KArAr
-  (or have Nick paste the Google sheet JSON with the same two names — his email spelled
-  one `precent_40ar_radiogenic`). Meteor has no old-name fallback: contributions already
-  stored with the old headers need their files and `karar` index documents rewritten, or
-  the two columns stop showing there. FIESTA accepts either name from the source sync.
+- [x] **Bring the stored KArAr files over on dev** — done 2026-12-29: `fiesta stamp-ids
+  --apply` re-saved all 29 contributions (27 with the renamed headers; 20 older files
+  also gained `contribution_id` / `row_id`) and `fiesta drain-outbox` reindexed them.
+  `dev.earthref.org/v2/karar/search/measurements` returns the new names only.
+- [ ] **Meteor KArAr: add the new columns to the live index mapping.** earthref/KArAr
+  PR 18 was merged and deployed on 2026-12-30 (UTC), but the live index (`karar` →
+  `karar-11`) is `dynamic: strict` and has no `percent_40ar_radiogenic` /
+  `percent_39ar_k`, so indexing a contribution that fills either column is refused.
+  `PUT karar-11/_mapping` with, under both `summary.measurements` and `summary._all`,
+  each new name as `{"properties": {"n": {"type": "integer"}, "range": {"type":
+  "float_range"}, "vals": {"type": "object", "enabled": false}}}` (a copy of the old
+  columns' mapping; additive).
+- [ ] **Meteor KArAr: rewrite the existing data.** 12,583 of the index's 13,539
+  documents (28 of its 30 contribution documents) carry the old names in
+  `summary.measurements`, `summary._all` and their stored rows, and the files in
+  `karar-activated-contributions` / `karar-contributions` have the old headers. Meteor
+  has no old-name fallback: the two columns do not show there and the files flag them as
+  unrecognized until both are rewritten (or each contribution is re-uploaded). The
+  `fiesta` OpenSearch user may not have write access to that index. FIESTA accepts either
+  name from the source sync.
+- [ ] **Google sheet**: it must use these two names (Nick's email spelled one
+  `precent_40ar_radiogenic`), or the next paste into `1.0.js` undoes the rename.
 
 ## 2026-12-29 — Legacy Meteor apps: server-side sessions
 
