@@ -1,5 +1,5 @@
 {
- "updated_day": "2026:12:29",
+ "updated_day": "2026:12:30",
  "published_day": "2021:03:18",
  "data_model_version": "1.0",
  "tables": {
@@ -15,7 +15,7 @@
      "position": 1,
      "type": "Integer",
      "description": "Unique contribution id",
-     "notes": "Written during contribution publication..",
+     "notes": "Written during contribution publication.",
      "examples": [
       "32",
       "1432"
@@ -91,7 +91,7 @@
      "position": 6,
      "type": "String",
      "unit": "Flag",
-     "description": "Contribution has been data has been reviewed",
+     "description": "Contribution data has been reviewed",
      "examples": [
       "True",
       "False"
@@ -249,7 +249,7 @@
      ],
      "validations": [
       "type(\"igsn\")",
-      "required()"
+      "recommended()"
      ]
     },
     "sample_alternatives": {
@@ -374,7 +374,7 @@
      "group": "Geology",
      "position": 13,
      "type": "String",
-     "description": "Geologic ",
+     "description": "Geologic classification of the sample",
      "examples": [
       "Igneous>Volcanic>Mafic"
      ],
@@ -785,7 +785,7 @@
      "type": "Number",
      "unit": "m",
      "description": "Composite depth below seafloor/lake bottom or surface",
-     "notes": "Meters below seafloor of a model of the depth based on multiple cores ",
+     "notes": "Meters below seafloor of a model of the depth based on multiple cores",
      "examples": [
       "546",
       "2435",
@@ -857,6 +857,7 @@
      "position": 3,
      "type": "String",
      "description": "Name for specimen or unique irradiation label",
+     "notes": "These are uniquely defined irradiated sub-samples, splits, or mineral separates for dating. One sample can have two specimens from the same mineral phase, when two packets get irradiated separately, each with a split from the same separated mineral phase (e.g. plag 150-210µm and plag 210-300µm)",
      "examples": [
       "SFVP01-01a",
       "ICDP5054EXF4601",
@@ -878,7 +879,7 @@
      ],
      "validations": [
       "type(\"igsn\")",
-      "requiredUnlessLegacy()"
+      "recommended()"
      ]
     },
     "specimen_alternatives": {
@@ -918,25 +919,10 @@
       "recommended()"
      ]
     },
-    "material_type": {
-     "label": "Irradiated Material Type",
-     "group": "Material Info",
-     "position": 8,
-     "type": "String",
-     "description": "The type of the mineral or material irradiated",
-     "examples": [
-      "Mineral",
-      "Groundmass"
-     ],
-     "validations": [
-      "cv(\"specimen_material\")",
-      "required()"
-     ]
-    },
     "material_name": {
      "label": "Irradiated Material Name",
      "group": "Material Info",
-     "position": 9,
+     "position": 8,
      "type": "String",
      "description": "The name of the mineral or material irradiated",
      "examples": [
@@ -945,6 +931,21 @@
      ],
      "validations": [
       "cv(\"mineral\")",
+      "required()"
+     ]
+    },
+    "material_type": {
+     "label": "Irradiated Material Type",
+     "group": "Material Info",
+     "position": 9,
+     "type": "String",
+     "description": "The type of the mineral or material irradiated",
+     "examples": [
+      "Mineral",
+      "Groundmass"
+     ],
+     "validations": [
+      "cv(\"specimen_material\")",
       "required()"
      ]
     },
@@ -973,7 +974,7 @@
      "label": "Largest Grain Size",
      "group": "Material Info",
      "position": 12,
-     "type": "String",
+     "type": "Number",
      "unit": "μm",
      "description": "Upper limit on grain diameter",
      "examples": [
@@ -1004,7 +1005,7 @@
       "Total Fusion"
      ],
      "validations": [
-      "cv(\"age_method\")",
+      "cv(\"age_calculation_method\")",
       "required()"
      ]
     },
@@ -1031,7 +1032,7 @@
      "type": "Number",
      "unit": "Custom",
      "description": "One sigma standard error including analytical uncertainties only",
-     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does neither include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
+     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does not include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
      "examples": [
       "1.5",
       ".98",
@@ -1129,7 +1130,7 @@
      "group": "Preferred Age",
      "position": 22,
      "type": "List",
-     "description": "Column delimited list of experiment names",
+     "description": "Colon-delimited list of experiment names",
      "notes": "Multiple experiments when a stacked age calculation",
      "examples": [
       "14D32259:15D04199:14D33125"
@@ -1165,11 +1166,11 @@
      "type": "String",
      "description": "Additional information on how the preferred age was determined",
      "examples": [
-      "Isochron age used due to likely fractionalization of atmospheric argon"
+      "Isochron age used due to likely fractionation of atmospheric argon"
      ]
     },
     "stnd_name": {
-     "label": "Age Standard Name",
+     "label": "Standard Name",
      "group": "Age Standard",
      "position": 25,
      "type": "String",
@@ -1182,11 +1183,11 @@
      ]
     },
     "stnd_citation": {
-     "label": "Citation DOI",
+     "label": "Standard Citation",
      "group": "Age Standard",
      "position": 26,
      "type": "String",
-     "description": "DOI for the citation describing the age standard ",
+     "description": "DOI citation describing the age standard",
      "examples": [
       "10.1016/j.epsl.2011.09.017"
      ],
@@ -1202,7 +1203,7 @@
      "type": "String",
      "description": "Material of the age standard",
      "examples": [
-      "Sandine",
+      "Sanidine",
       "Biotite"
      ],
      "validations": [
@@ -1264,7 +1265,7 @@
      "group": "Age Standard",
      "position": 31,
      "type": "Number",
-     "description": " ⁴⁰Ar/³⁹Ar ratio for the age standard"
+     "description": "⁴⁰Ar/³⁹Ar ratio for the age standard"
     },
     "stnd_40ar_39ar_ratio_sigma": {
      "label": "Standard ⁴⁰Ar/³⁹Ar Ratio Sigma",
@@ -1281,7 +1282,7 @@
      "unit": "1/a",
      "description": "Decay constant for total ⁴⁰K decay",
      "examples": [
-      "5.543 e-10"
+      "5.543e-10"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1293,9 +1294,9 @@
      "position": 34,
      "type": "Number",
      "unit": "1/a",
-     "description": "One sigma uncertainty in the decay constant for total ⁴⁰Ar",
+     "description": "One sigma uncertainty in the decay constant for total ⁴⁰K",
      "examples": [
-      "0.0877 e-10"
+      "0.010e-10"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1306,11 +1307,12 @@
      "group": "Age Standard",
      "position": 35,
      "type": "String",
-     "description": "Citation for the decay constant for total ⁴⁰Ar decay",
+     "description": "DOI citation for the decay constant for total ⁴⁰K decay",
      "examples": [
       "10.1016/0012-821X(77)90060-7"
      ],
      "validations": [
+      "type(\"references\")",
       "requiredUnlessLegacy()"
      ]
     },
@@ -1342,7 +1344,7 @@
      ]
     },
     "irrad_position": {
-     "label": "Irradiation Position",
+     "label": "Irradiation Position Name",
      "group": "Irradiation",
      "position": 38,
      "type": "String",
@@ -1367,7 +1369,7 @@
     "j_value": {
      "label": "Irradiation Flux Parameter (J)",
      "group": "Irradiation",
-     "position": 39,
+     "position": 40,
      "type": "Number",
      "description": "J value of the age determination",
      "notes": "J is the irradiation flux parameter with its value determined from measuring the ratio of radiogenic ⁴⁰Ar to ³⁹Ar generated by potassium decay from a specimen of known age (the age standard)",
@@ -1381,7 +1383,7 @@
     "j_value_sigma": {
      "label": "Irradiation Flux Parameter (J) (One Sigma)",
      "group": "Irradiation",
-     "position": 40,
+     "position": 41,
      "type": "Number",
      "description": "One sigma standard uncertainty of the J value",
      "examples": [
@@ -1394,7 +1396,7 @@
     "is_flux_monitor": {
      "label": "Specimen is a Flux Monitor",
      "group": "Irradiation",
-     "position": 41,
+     "position": 42,
      "type": "String",
      "unit": "Flag",
      "description": "The specimen is an age standard being used for a flux monitor",
@@ -1408,9 +1410,9 @@
      ]
     },
     "irrad_x": {
-     "label": "X Irradiation Position ",
+     "label": "Irradiation X Position",
      "group": "Irradiation",
-     "position": 42,
+     "position": 43,
      "type": "Number",
      "unit": "mm",
      "description": "X position of the specimen during irradiation",
@@ -1421,9 +1423,9 @@
      ]
     },
     "irrad_y": {
-     "label": "Y Irradiation Position",
+     "label": "Irradiation Y Position",
      "group": "Irradiation",
-     "position": 43,
+     "position": 44,
      "type": "Number",
      "unit": "mm",
      "description": "Y position of the specimen during irradiation",
@@ -1434,9 +1436,9 @@
      ]
     },
     "irrad_z": {
-     "label": "Z Irradiation Position",
+     "label": "Irradiation Z Position",
      "group": "Irradiation",
-     "position": 44,
+     "position": 45,
      "type": "Number",
      "unit": "mm",
      "description": "Z position or height of the specimen during irradiation",
@@ -1449,7 +1451,7 @@
     "irrad_total_duration": {
      "label": "Irradiation Total Duration",
      "group": "Irradiation",
-     "position": 45,
+     "position": 46,
      "type": "Number",
      "unit": "hr",
      "description": "Total Irradiation Duration In Hours",
@@ -1464,7 +1466,7 @@
     "irrad_total_end_timestamp": {
      "label": "Irradiation Total End Timestamp",
      "group": "Irradiation",
-     "position": 46,
+     "position": 47,
      "type": "Timestamp",
      "description": "ISO 8601 date and time (e.g. \"yyyy-mm-ddThh:mm:ss.sssZ\")",
      "examples": [
@@ -1478,7 +1480,7 @@
     "irrad_segments": {
      "label": "Irradiation Segments",
      "group": "Irradiation",
-     "position": 47,
+     "position": 48,
      "type": "Matrix",
      "description": "Colon-delimited list of irradiation segments with end times, durations and reactor power that together record the total time of the irradiation",
      "notes": "segment_number;end_time;duration;power",
@@ -1487,42 +1489,60 @@
      ]
     },
     "decay_con_40k_tot": {
-     "label": "Total ⁴⁰Ar Decay Constant",
+     "label": "Total ⁴⁰K Decay Constant",
      "group": "Decay Constants",
-     "position": 48,
+     "position": 49,
      "type": "Number",
      "unit": "1/a",
-     "description": "Decay constant for total ⁴⁰Ar decay",
+     "description": "Decay constant for total ⁴⁰K decay",
      "examples": [
-      "5.543 e-10"
+      "5.543e-10"
      ],
      "validations": [
       "requiredUnlessLegacy()"
      ]
     },
     "decay_con_40k_tot_sigma": {
-     "label": "Total ⁴⁰Ar Decay Constant Uncertainty (One Sigma)",
+     "label": "Total ⁴⁰K Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 49,
+     "position": 50,
      "type": "Number",
      "unit": "1/a",
-     "description": "One sigma uncertainty in the decay constant for total ⁴⁰Ar",
+     "description": "⁴⁰K total decay constant uncertainty (one sigma)",
      "examples": [
-      "0.0877 e-10"
+      "0.010e-10"
      ],
      "validations": [
       "requiredUnlessLegacy()"
      ]
     },
+    "decay_con_40k_tot_citation": {
+     "label": "Total ⁴⁰K Decay Citation",
+     "group": "Decay Constants",
+     "position": 51,
+     "type": "String",
+     "description": "Citation for the decay constant for total ⁴⁰K decay",
+     "notes": "DOI preferred",
+     "examples": [
+      "10.1016/0012-821X(77)90060-7"
+     ],
+     "validations": [
+      "type(\"references\")",
+      "requiredUnlessLegacy()"
+     ],
+     "former_names": [
+      "decay_con_40k_citation"
+     ]
+    },
     "decay_con_40k_beta": {
      "label": "⁴⁰K Beta Decay Constant",
      "group": "Decay Constants",
-     "position": 50,
+     "position": 52,
      "type": "Number",
      "unit": "1/a",
-     "description": "Decay constant for ⁴⁰Ar beta decay",
+     "description": "Decay constant for ⁴⁰K beta decay",
      "examples": [
-      "4.962 e-10"
+      "4.962e-10"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1531,26 +1551,41 @@
     "decay_con_40k_beta_sigma": {
      "label": "⁴⁰K Beta Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 51,
+     "position": 53,
      "type": "Number",
      "unit": "1/a",
-     "description": "⁴⁰Ar beta decay constant uncertainty (one sigma)",
+     "description": "⁴⁰K beta decay constant uncertainty (one sigma)",
      "examples": [
-      "0.086 e-10"
+      "0.009e-10"
      ],
      "validations": [
+      "requiredUnlessLegacy()"
+     ]
+    },
+    "decay_con_40k_beta_citation": {
+     "label": "⁴⁰K Beta Decay Citation",
+     "group": "Decay Constants",
+     "position": 54,
+     "type": "String",
+     "description": "Citation for the decay constant for ⁴⁰K beta decay",
+     "notes": "DOI preferred",
+     "examples": [
+      "10.1016/0012-821X(77)90060-7"
+     ],
+     "validations": [
+      "type(\"references\")",
       "requiredUnlessLegacy()"
      ]
     },
     "decay_con_40k_elect": {
      "label": "⁴⁰K Electron Decay Constant",
      "group": "Decay Constants",
-     "position": 52,
+     "position": 55,
      "type": "Number",
      "unit": "1/a",
-     "description": "Decay constant for ⁴⁰Ar electron capture",
+     "description": "Decay constant for ⁴⁰K electron capture",
      "examples": [
-      "5.81 e-11"
+      "5.81e-11"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1559,23 +1594,23 @@
     "decay_con_40k_elect_sigma": {
      "label": "⁴⁰K Electron Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 53,
+     "position": 56,
      "type": "Number",
      "unit": "1/a",
-     "description": "⁴⁰Ar electron capture constant uncertainty (one sigma)",
+     "description": "⁴⁰K electron capture constant uncertainty (one sigma)",
      "examples": [
-      "0.17 e-11"
+      "0.04e-11"
      ],
      "validations": [
       "requiredUnlessLegacy()"
      ]
     },
-    "decay_con_40k_citation": {
-     "label": "⁴⁰K Decay Citation",
+    "decay_con_40k_elect_citation": {
+     "label": "⁴⁰K Electron Decay Citation",
      "group": "Decay Constants",
-     "position": 54,
+     "position": 57,
      "type": "String",
-     "description": "Citation for the decay constants for ⁴⁰Ar",
+     "description": "Citation for the decay constant for ⁴⁰K electron capture",
      "notes": "DOI preferred",
      "examples": [
       "10.1016/0012-821X(77)90060-7"
@@ -1588,12 +1623,12 @@
     "decay_con_39ar": {
      "label": "³⁹Ar Decay Constant",
      "group": "Decay Constants",
-     "position": 55,
+     "position": 58,
      "type": "Number",
-     "unit": "1/h",
+     "unit": "1/a",
      "description": "Decay constant for ³⁹Ar decay",
      "examples": [
-      "2.58 e-3"
+      "2.58e-3"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1602,12 +1637,12 @@
     "decay_con_39ar_sigma": {
      "label": "³⁹Ar Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 56,
+     "position": 59,
      "type": "Number",
-     "unit": "1/h",
+     "unit": "1/a",
      "description": "³⁹Ar decay constant uncertainty (one sigma)",
      "examples": [
-      "0.03 e-3"
+      "0.03e-3"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1616,7 +1651,7 @@
     "decay_con_39ar_citation": {
      "label": "³⁹Ar Decay Citation",
      "group": "Decay Constants",
-     "position": 57,
+     "position": 60,
      "type": "String",
      "description": "Citation for the decay constant for ³⁹Ar decay",
      "notes": "DOI preferred",
@@ -1631,12 +1666,12 @@
     "decay_con_37ar": {
      "label": "³⁷Ar Decay Constant",
      "group": "Decay Constants",
-     "position": 58,
+     "position": 61,
      "type": "Number",
-     "unit": "1/h",
+     "unit": "1/a",
      "description": "Decay constant for ³⁷Ar decay",
      "examples": [
-      "5.43 e-2"
+      "7.244"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1645,12 +1680,12 @@
     "decay_con_37ar_sigma": {
      "label": "³⁷Ar Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 59,
+     "position": 62,
      "type": "Number",
-     "unit": "1/h",
+     "unit": "1/a",
      "description": "³⁷Ar decay constant uncertainty (one sigma)",
      "examples": [
-      "0.0063 e-2"
+      "0.008"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1659,7 +1694,7 @@
     "decay_con_37ar_citation": {
      "label": "³⁷Ar Decay Citation",
      "group": "Decay Constants",
-     "position": 60,
+     "position": 63,
      "type": "String",
      "description": "Citation for the decay constant for ³⁷Ar decay",
      "notes": "DOI preferred",
@@ -1674,12 +1709,12 @@
     "decay_con_36cl": {
      "label": "³⁶Cl Decay Constant",
      "group": "Decay Constants",
-     "position": 61,
+     "position": 64,
      "type": "Number",
      "unit": "1/a",
      "description": "Decay constant for ³⁶Cl decay",
      "examples": [
-      "2.35 e-6"
+      "2.303e-6"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1688,12 +1723,12 @@
     "decay_con_36cl_sigma": {
      "label": "³⁶Cl Decay Constant Uncertainty (One Sigma)",
      "group": "Decay Constants",
-     "position": 62,
+     "position": 65,
      "type": "Number",
      "unit": "1/a",
      "description": "³⁶Cl decay constant uncertainty (one sigma)",
      "examples": [
-      "0.02 e-6"
+      "0.015e-6"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1702,7 +1737,7 @@
     "decay_con_36cl_citation": {
      "label": "³⁶Cl Decay Citation",
      "group": "Decay Constants",
-     "position": 63,
+     "position": 66,
      "type": "String",
      "description": "Citation for the decay constant for ³⁶Cl decay",
      "notes": "DOI preferred",
@@ -1717,7 +1752,7 @@
     "using_decay_activities": {
      "label": "Using Activities Instead of Decay Constants",
      "group": "Decay Activities",
-     "position": 64,
+     "position": 67,
      "type": "String",
      "unit": "Flag",
      "description": "Using decay activities in the age calculations instead of decay constants",
@@ -1733,10 +1768,10 @@
     "decay_act_40k_beta": {
      "label": "⁴⁰K Beta Decay Activity",
      "group": "Decay Activities",
-     "position": 65,
+     "position": 68,
      "type": "Number",
      "unit": "1/gs",
-     "description": "Decay activity for ⁴⁰Ar beta decay",
+     "description": "Decay activity for ⁴⁰K beta decay",
      "examples": [
       "28.27"
      ],
@@ -1747,10 +1782,10 @@
     "decay_act_40k_beta_sigma": {
      "label": "⁴⁰K Beta Decay Activity Uncertainty (One Sigma)",
      "group": "Decay Activities",
-     "position": 66,
+     "position": 69,
      "type": "Number",
      "unit": "1/gs",
-     "description": "⁴⁰Ar beta decay activity uncertainty (one sigma)",
+     "description": "⁴⁰K beta decay activity uncertainty (one sigma)",
      "examples": [
       "0.033"
      ],
@@ -1761,10 +1796,10 @@
     "decay_act_40k_elect": {
      "label": "⁴⁰K Electron Decay Activity",
      "group": "Decay Activities",
-     "position": 67,
+     "position": 70,
      "type": "Number",
      "unit": "1/gs",
-     "description": "Decay activity for ⁴⁰Ar electron capture",
+     "description": "Decay activity for ⁴⁰K electron capture",
      "examples": [
       "3.31"
      ],
@@ -1775,10 +1810,10 @@
     "decay_act_40k_elect_sigma": {
      "label": "⁴⁰K Electron Decay Activity Uncertainty (One Sigma)",
      "group": "Decay Activities",
-     "position": 68,
+     "position": 71,
      "type": "Number",
      "unit": "1/gs",
-     "description": "⁴⁰Ar electron capture activity uncertainty (one sigma)",
+     "description": "⁴⁰K electron capture activity uncertainty (one sigma)",
      "examples": [
       "0.04"
      ],
@@ -1789,9 +1824,9 @@
     "decay_act_40k_citation": {
      "label": "⁴⁰K Decay Citation",
      "group": "Decay Activities",
-     "position": 69,
+     "position": 72,
      "type": "String",
-     "description": "Citation for the decay activities for ⁴⁰Ar",
+     "description": "Citation for the decay activities for ⁴⁰K",
      "notes": "DOI preferred",
      "examples": [
       "10.1016/0012-821X(77)90060-7"
@@ -1801,37 +1836,37 @@
      ]
     },
     "abundance_ratio_40k_k": {
-     "label": "⁴⁰K To Total K Ratio",
+     "label": "Abundance ⁴⁰K/K Ratio",
      "group": "Decay Parameters",
-     "position": 70,
+     "position": 73,
      "type": "Number",
-     "description": "The ⁴⁰K to total K ratio for the specimen",
+     "description": "The abundance ⁴⁰K/K ratio for the specimen",
      "examples": [
-      "0.01167"
+      "1.167e-4"
      ],
      "validations": [
       "requiredUnlessLegacy()"
      ]
     },
     "abundance_ratio_40k_k_sigma": {
-     "label": "⁴⁰K To Total K Ratio Uncertainty (One Sigma)",
+     "label": "Abundance ⁴⁰K/K Ratio Uncertainty (One Sigma)",
      "group": "Decay Parameters",
-     "position": 71,
+     "position": 74,
      "type": "Number",
-     "description": "One sigma uncertainty of the ⁴⁰K to total K ratio for the specimen",
+     "description": "One sigma uncertainty of the abundance ⁴⁰K/K ratio for the specimen",
      "examples": [
-      "0.00004"
+      "4e-7"
      ],
      "validations": [
       "requiredUnlessLegacy()"
      ]
     },
     "abundance_ratio_40k_k_citation": {
-     "label": "⁴⁰K To Total K Citation",
+     "label": "Abundance ⁴⁰K/K Ratio Citation",
      "group": "Decay Parameters",
-     "position": 72,
+     "position": 75,
      "type": "String",
-     "description": "Citation for the ⁴⁰K to total K ratio and uncertainty for the specimen",
+     "description": "Citation for the abundance ⁴⁰K/K ratio and uncertainty for the specimen",
      "notes": "DOI preferred",
      "examples": [
       "10.6028/jres.079A.028"
@@ -1843,7 +1878,7 @@
     "atomic_weight_k": {
      "label": "Atomic Weight K",
      "group": "Decay Parameters",
-     "position": 73,
+     "position": 76,
      "type": "Number",
      "description": "Atomic weight of K for the specimen",
      "examples": [
@@ -1856,7 +1891,7 @@
     "atomic_weight_k_sigma": {
      "label": "Atomic Weight K Uncertainty (One Sigma)",
      "group": "Decay Parameters",
-     "position": 74,
+     "position": 77,
      "type": "Number",
      "description": "One sigma uncertainty of the atomic weight of K for the specimen",
      "examples": [
@@ -1869,7 +1904,7 @@
     "atomic_weight_k_citation": {
      "label": "Atomic Weight K Citation",
      "group": "Decay Parameters",
-     "position": 75,
+     "position": 78,
      "type": "String",
      "description": "Citation of the atomic weight and uncertainty of K for the specimen",
      "notes": "DOI preferred",
@@ -1883,12 +1918,12 @@
     "avogadro_number": {
      "label": "Avogadro Number",
      "group": "Decay Parameters",
-     "position": 76,
+     "position": 79,
      "type": "Number",
      "unit": "1/mol",
-     "description": "Avogradro number",
+     "description": "Avogadro number",
      "examples": [
-      "6.0221367E+23"
+      "6.0221367e23"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -1897,7 +1932,7 @@
     "solar_year": {
      "label": "Solar Year",
      "group": "Decay Parameters",
-     "position": 77,
+     "position": 80,
      "type": "Number",
      "unit": "s",
      "description": "Number of seconds in a solar year",
@@ -1911,7 +1946,7 @@
     "40ar_36ar_atmospheric": {
      "label": "⁴⁰Ar/³⁶Ar Atmospheric Ratio",
      "group": "Corrections",
-     "position": 78,
+     "position": 81,
      "type": "Number",
      "description": "The ⁴⁰Ar/³⁶Ar atmospheric ratio",
      "examples": [
@@ -1925,7 +1960,7 @@
     "40ar_36ar_atmospheric_sigma": {
      "label": "⁴⁰Ar/³⁶Ar Atmospheric Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 79,
+     "position": 82,
      "type": "Number",
      "description": "One sigma uncertainty on the ⁴⁰Ar/³⁶Ar atmospheric ratio",
      "examples": [
@@ -1939,7 +1974,7 @@
     "40ar_36ar_atmospheric_citation": {
      "label": "⁴⁰Ar/³⁶Ar Atmospheric Ratio Citation",
      "group": "Corrections",
-     "position": 80,
+     "position": 83,
      "type": "String",
      "description": "Citation for the ⁴⁰Ar/³⁶Ar atmospheric ratio and uncertainty values",
      "notes": "DOI preferred",
@@ -1957,7 +1992,7 @@
     "38ar_36ar_atmospheric": {
      "label": "³⁸Ar/³⁶Ar Atmospheric Ratio",
      "group": "Corrections",
-     "position": 81,
+     "position": 84,
      "type": "Number",
      "description": "The ³⁸Ar/³⁶Ar atmospheric ratio",
      "examples": [
@@ -1971,7 +2006,7 @@
     "38ar_36ar_atmospheric_sigma": {
      "label": "³⁸Ar/³⁶Ar Atmospheric Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 82,
+     "position": 85,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁸Ar/³⁶Ar atmospheric ratio",
      "examples": [
@@ -1985,7 +2020,7 @@
     "38ar_36ar_atmospheric_citation": {
      "label": "³⁸Ar/³⁶Ar Atmospheric Ratio Citation",
      "group": "Corrections",
-     "position": 83,
+     "position": 86,
      "type": "String",
      "description": "Citation for the ³⁸Ar/³⁶Ar atmospheric ratio and uncertainty values",
      "notes": "DOI preferred",
@@ -2003,43 +2038,18 @@
     "40ar_36ar_cosmogenic": {
      "label": "⁴⁰Ar/³⁶Ar Cosmogenic Ratio",
      "group": "Corrections",
-     "position": 84,
+     "position": 87,
      "type": "Number",
      "description": "The ⁴⁰Ar/³⁶Ar cosmogenic ratio"
     },
     "40ar_36ar_cosmogenic_sigma": {
      "label": "⁴⁰Ar/³⁶Ar Cosmogenic Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 85,
+     "position": 88,
      "type": "Number",
      "description": "One sigma uncertainty on the ⁴⁰Ar/³⁶Ar cosmogenic ratio"
     },
     "40ar_36ar_cosmogenic_citation": {
-     "label": "⁴⁰Ar/³⁶Ar Cosmogenic Ratio Citation",
-     "group": "Corrections",
-     "position": 86,
-     "type": "String",
-     "description": "Citation for the ⁴⁰Ar/³⁶Ar cosmogenic ratio and uncertainty values",
-     "notes": "DOI preferred",
-     "validations": [
-      "type(\"references\")"
-     ]
-    },
-    "38ar_36ar_cosmogenic": {
-     "label": "³⁸Ar/³⁶Ar Cosmogenic Ratio",
-     "group": "Corrections",
-     "position": 87,
-     "type": "Number",
-     "description": "The ³⁸Ar/³⁶Ar cosmogenic ratio"
-    },
-    "38ar_36ar_cosmogenic_sigma": {
-     "label": "³⁸Ar/³⁶Ar Cosmogenic Ratio (One Sigma)",
-     "group": "Corrections",
-     "position": 88,
-     "type": "Number",
-     "description": "One sigma uncertainty on the ³⁸Ar/³⁶Ar cosmogenic ratio"
-    },
-    "38ar_36ar_cosmogenic_citation": {
      "label": "⁴⁰Ar/³⁶Ar Cosmogenic Ratio Citation",
      "group": "Corrections",
      "position": 89,
@@ -2050,14 +2060,39 @@
       "type(\"references\")"
      ]
     },
-    "39ar_37ar_calcium": {
-     "label": "³⁹Ar/³⁷Ar Calcium Production Ratio",
+    "38ar_36ar_cosmogenic": {
+     "label": "³⁸Ar/³⁶Ar Cosmogenic Ratio",
      "group": "Corrections",
      "position": 90,
      "type": "Number",
+     "description": "The ³⁸Ar/³⁶Ar cosmogenic ratio"
+    },
+    "38ar_36ar_cosmogenic_sigma": {
+     "label": "³⁸Ar/³⁶Ar Cosmogenic Ratio (One Sigma)",
+     "group": "Corrections",
+     "position": 91,
+     "type": "Number",
+     "description": "One sigma uncertainty on the ³⁸Ar/³⁶Ar cosmogenic ratio"
+    },
+    "38ar_36ar_cosmogenic_citation": {
+     "label": "³⁸Ar/³⁶Ar Cosmogenic Ratio Citation",
+     "group": "Corrections",
+     "position": 92,
+     "type": "String",
+     "description": "Citation for the ³⁸Ar/³⁶Ar cosmogenic ratio and uncertainty values",
+     "notes": "DOI preferred",
+     "validations": [
+      "type(\"references\")"
+     ]
+    },
+    "39ar_37ar_calcium": {
+     "label": "³⁹Ar/³⁷Ar Calcium Production Ratio",
+     "group": "Corrections",
+     "position": 93,
+     "type": "Number",
      "description": "The ³⁹Ar/³⁷Ar Calcium production ratio",
      "examples": [
-      "6.95 e-4"
+      "6.95e-4"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2066,11 +2101,11 @@
     "39ar_37ar_calcium_sigma": {
      "label": "³⁹Ar/³⁷Ar Calcium Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 91,
+     "position": 94,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁹Ar/³⁷Ar Calcium production ratio",
      "examples": [
-      "0.09 e-4"
+      "0.09e-4"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2079,12 +2114,12 @@
     "39ar_37ar_calcium_citation": {
      "label": "³⁹Ar/³⁷Ar Calcium Production Ratio Citation",
      "group": "Corrections",
-     "position": 92,
+     "position": 95,
      "type": "String",
      "description": "Citation for the ³⁹Ar/³⁷Ar Calcium production ratio",
      "notes": "DOI preferred",
      "examples": [
-      "110.1016/j.apradiso.2004.06.004"
+      "10.1016/j.apradiso.2004.06.004"
      ],
      "validations": [
       "type(\"references\")",
@@ -2094,11 +2129,11 @@
     "38ar_37ar_calcium": {
      "label": "³⁸Ar/³⁷Ar Calcium Production Ratio",
      "group": "Corrections",
-     "position": 93,
+     "position": 96,
      "type": "Number",
      "description": "The ³⁸Ar/³⁷Ar Calcium production ratio",
      "examples": [
-      "1.96 e-5"
+      "1.96e-5"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2107,11 +2142,11 @@
     "38ar_37ar_calcium_sigma": {
      "label": "³⁸Ar/³⁷Ar Calcium Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 94,
+     "position": 97,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁸Ar/³⁷Ar Calcium production ratio",
      "examples": [
-      "0.08 e-5"
+      "0.08e-5"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2120,12 +2155,12 @@
     "38ar_37ar_calcium_citation": {
      "label": "³⁸Ar/³⁷Ar Calcium Production Ratio Citation",
      "group": "Corrections",
-     "position": 95,
+     "position": 98,
      "type": "String",
      "description": "Citation for the ³⁸Ar/³⁷Ar Calcium production ratio",
      "notes": "DOI preferred",
      "examples": [
-      "110.1016/j.apradiso.2004.06.004"
+      "10.1016/j.apradiso.2004.06.004"
      ],
      "validations": [
       "type(\"references\")",
@@ -2135,7 +2170,7 @@
     "36ar_37ar_calcium": {
      "label": "³⁶Ar/³⁷Ar Calcium Production Ratio",
      "group": "Corrections",
-     "position": 96,
+     "position": 99,
      "type": "Number",
      "description": "The ³⁶Ar/³⁷Ar Calcium production ratio",
      "validations": [
@@ -2145,7 +2180,7 @@
     "36ar_37ar_calcium_sigma": {
      "label": "³⁶Ar/³⁷Ar Calcium Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 97,
+     "position": 100,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁶Ar/³⁷Ar Calcium production ratio",
      "validations": [
@@ -2155,12 +2190,12 @@
     "36ar_37ar_calcium_citation": {
      "label": "³⁶Ar/³⁷Ar Calcium Production Ratio Citation",
      "group": "Corrections",
-     "position": 98,
+     "position": 101,
      "type": "String",
      "description": "Citation for the ³⁶Ar/³⁷Ar Calcium production ratio",
      "notes": "DOI preferred",
      "examples": [
-      "110.1016/j.apradiso.2004.06.004"
+      "10.1016/j.apradiso.2004.06.004"
      ],
      "validations": [
       "type(\"references\")",
@@ -2170,11 +2205,11 @@
     "40ar_39ar_potassium": {
      "label": "⁴⁰Ar/³⁹Ar Potassium Production Ratio",
      "group": "Corrections",
-     "position": 99,
+     "position": 102,
      "type": "Number",
      "description": "The ⁴⁰Ar/³⁹Ar Potassium production ratio",
      "examples": [
-      "2.65 e-04"
+      "2.65e-04"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2183,11 +2218,11 @@
     "40ar_39ar_potassium_sigma": {
      "label": "⁴⁰Ar/³⁹Ar Potassium Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 100,
+     "position": 103,
      "type": "Number",
      "description": "One sigma uncertainty on the ⁴⁰Ar/³⁹Ar Potassium production ratio",
      "examples": [
-      "0.02 e-04"
+      "0.02e-04"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2196,12 +2231,12 @@
     "40ar_39ar_potassium_citation": {
      "label": "⁴⁰Ar/³⁹Ar Potassium Production Ratio Citation",
      "group": "Corrections",
-     "position": 101,
+     "position": 104,
      "type": "String",
      "description": "Citation for the ⁴⁰Ar/³⁹Ar Potassium production ratio",
      "notes": "DOI preferred",
      "examples": [
-      "110.1016/j.apradiso.2004.06.004"
+      "10.1016/j.apradiso.2004.06.004"
      ],
      "validations": [
       "type(\"references\")",
@@ -2211,11 +2246,11 @@
     "38ar_39ar_potassium": {
      "label": "³⁸Ar/³⁹Ar Potassium Production Ratio",
      "group": "Corrections",
-     "position": 102,
+     "position": 105,
      "type": "Number",
      "description": "The ³⁸Ar/³⁹Ar Potassium production ratio",
      "examples": [
-      "1.22 e-02"
+      "1.22e-02"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2224,11 +2259,11 @@
     "38ar_39ar_potassium_sigma": {
      "label": "³⁸Ar/³⁹Ar Potassium Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 103,
+     "position": 106,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁸Ar/³⁹Ar Potassium production ratio",
      "examples": [
-      "0.00 e-02"
+      "0.00e-02"
      ],
      "validations": [
       "requiredUnlessLegacy()"
@@ -2237,12 +2272,12 @@
     "38ar_39ar_potassium_citation": {
      "label": "³⁸Ar/³⁹Ar Potassium Production Ratio Citation",
      "group": "Corrections",
-     "position": 104,
+     "position": 107,
      "type": "String",
      "description": "Citation for the ³⁸Ar/³⁹Ar Potassium production ratio",
      "notes": "DOI preferred",
      "examples": [
-      "110.1016/j.apradiso.2004.06.004"
+      "10.1016/j.apradiso.2004.06.004"
      ],
      "validations": [
       "type(\"references\")",
@@ -2250,9 +2285,9 @@
      ]
     },
     "36ar_38ar_chlorine": {
-     "label": "³⁶Ar/³⁸Ar Chlorine Production Ratio ",
+     "label": "³⁶Ar/³⁸Ar Chlorine Production Ratio",
      "group": "Corrections",
-     "position": 105,
+     "position": 108,
      "type": "Number",
      "description": "The ³⁶Ar/³⁸Ar Chlorine production ratio",
      "examples": [
@@ -2265,7 +2300,7 @@
     "36ar_38ar_chlorine_sigma": {
      "label": "³⁶Ar/³⁸Ar Chlorine Production Ratio (One Sigma)",
      "group": "Corrections",
-     "position": 106,
+     "position": 109,
      "type": "Number",
      "description": "One sigma uncertainty on the ³⁶Ar/³⁸Ar Chlorine production ratio",
      "examples": [
@@ -2278,7 +2313,7 @@
     "36ar_38ar_chlorine_citation": {
      "label": "³⁶Ar/³⁸Ar Chlorine Production Ratio Citation",
      "group": "Corrections",
-     "position": 107,
+     "position": 110,
      "type": "String",
      "description": "Citation for the ³⁶Ar/³⁸Ar Chlorine production ratio",
      "notes": "DOI preferred",
@@ -2293,7 +2328,7 @@
     "k_ca": {
      "label": "K/Ca Ratio",
      "group": "Corrections",
-     "position": 108,
+     "position": 111,
      "type": "Number",
      "description": "The K/Ca ratio of the specimen",
      "validations": [
@@ -2303,7 +2338,7 @@
     "k_ca_sigma": {
      "label": "K/Ca (One Sigma)",
      "group": "Corrections",
-     "position": 109,
+     "position": 112,
      "type": "Number",
      "description": "One sigma uncertainty on the K/Ca ratio",
      "validations": [
@@ -2313,7 +2348,7 @@
     "k_ca_citation": {
      "label": "K/Ca Citation",
      "group": "Corrections",
-     "position": 110,
+     "position": 113,
      "type": "String",
      "description": "Citation for the K/Ca Ratio calculation",
      "notes": "DOI preferred",
@@ -2324,7 +2359,7 @@
     "k_cl": {
      "label": "K/Cl",
      "group": "Corrections",
-     "position": 111,
+     "position": 114,
      "type": "Number",
      "description": "The K/Cl ratio of the specimen",
      "validations": [
@@ -2334,7 +2369,7 @@
     "k_cl_sigma": {
      "label": "K/Cl (One Sigma)",
      "group": "Corrections",
-     "position": 112,
+     "position": 115,
      "type": "Number",
      "description": "One sigma uncertainty on the K/Cl ratio",
      "validations": [
@@ -2344,7 +2379,7 @@
     "k_cl_citation": {
      "label": "K/Cl Citation",
      "group": "Corrections",
-     "position": 113,
+     "position": 116,
      "type": "String",
      "description": "Citation for the K/Cl Ratio calculation",
      "notes": "DOI preferred",
@@ -2355,7 +2390,7 @@
     "ca_cl": {
      "label": "Ca/Cl",
      "group": "Corrections",
-     "position": 114,
+     "position": 117,
      "type": "Number",
      "description": "The Ca/Cl correction",
      "validations": [
@@ -2365,7 +2400,7 @@
     "ca_cl_sigma": {
      "label": "Ca/Cl (One Sigma)",
      "group": "Corrections",
-     "position": 115,
+     "position": 118,
      "type": "Number",
      "description": "One sigma uncertainty on the Ca/Cl correction",
      "validations": [
@@ -2375,7 +2410,7 @@
     "ca_cl_citation": {
      "label": "Ca/Cl Citation",
      "group": "Corrections",
-     "position": 116,
+     "position": 119,
      "type": "String",
      "description": "Citation for the Ca/Cl Ratio calculation",
      "notes": "DOI preferred",
@@ -2386,7 +2421,7 @@
     "36cl_38cl": {
      "label": "³⁶Cl/³⁸Cl Production Ratio",
      "group": "Corrections",
-     "position": 117,
+     "position": 120,
      "type": "Number",
      "description": "The ³⁶Cl/³⁸Cl production ratio",
      "validations": [
@@ -2396,7 +2431,7 @@
     "36cl_38cl_sigma": {
      "label": "³⁶Cl/³⁸Cl Production Ratio Sigma",
      "group": "Corrections",
-     "position": 118,
+     "position": 121,
      "type": "Number",
      "description": "The one sigma uncertainty on the ³⁶Cl/³⁸Cl production ratio",
      "validations": [
@@ -2406,7 +2441,7 @@
     "36cl_38cl_citation": {
      "label": "³⁶Cl/³⁸Cl Production Ratio Citation",
      "group": "Corrections",
-     "position": 119,
+     "position": 122,
      "type": "String",
      "description": "Citation for the ³⁶Cl/³⁸Cl production ratio",
      "notes": "DOI preferred",
@@ -2417,7 +2452,7 @@
     "description": {
      "label": "Description",
      "group": "Metadata",
-     "position": 120,
+     "position": 123,
      "type": "String",
      "description": "Specimen and result description and comments",
      "examples": [
@@ -2430,7 +2465,7 @@
     "instrument_codes": {
      "label": "Instrument Codes",
      "group": "Metadata",
-     "position": 121,
+     "position": 124,
      "type": "List",
      "description": "Colon-delimited list of instrument codes",
      "validations": [
@@ -2440,7 +2475,7 @@
     "software_packages": {
      "label": "Software Packages",
      "group": "Metadata",
-     "position": 122,
+     "position": 125,
      "type": "List",
      "description": "Colon-delimited list of software used for data reduction",
      "examples": [
@@ -2451,7 +2486,7 @@
     "scientists": {
      "label": "Research Scientist Names",
      "group": "Metadata",
-     "position": 123,
+     "position": 126,
      "type": "List",
      "description": "Colon-delimited list of EarthRef handles or ORCIDs or names and emails for scientists or technicians who described and prepared the specimen",
      "examples": [
@@ -2464,7 +2499,7 @@
     "analysts": {
      "label": "Analyst Names",
      "group": "Metadata",
-     "position": 124,
+     "position": 127,
      "type": "List",
      "description": "Colon-delimited list of EarthRef handles, ORCIDs, or names and emails for analysts, technicians, or scientists who ran the experiment on the specimen",
      "examples": [
@@ -2477,7 +2512,7 @@
     "method_citation": {
      "label": "Overall Method Citation",
      "group": "Metadata",
-     "position": 125,
+     "position": 128,
      "type": "String",
      "description": "Citation that describes the overall methods used in determining the age",
      "notes": "DOI preferred",
@@ -2488,7 +2523,7 @@
     "method_codes": {
      "label": "Method Codes",
      "group": "Metadata",
-     "position": 126,
+     "position": 129,
      "type": "List",
      "description": "Colon-delimited list of method codes",
      "validations": [
@@ -2623,7 +2658,7 @@
      "position": 9,
      "type": "Number",
      "unit": "sec",
-     "description": "Duration of the heating analysis in seconds",
+     "description": "Duration of the heating of the specimen analysis in seconds",
      "examples": [
       "1.5",
       "5"
@@ -2635,7 +2670,7 @@
      "position": 10,
      "type": "Number",
      "unit": "min",
-     "description": "Duration of the isolation analysis in minutes",
+     "description": "Duration of the isolation and cleanup of the released gas before measurement in minutes",
      "examples": [
       "120",
       "255"
@@ -2665,7 +2700,7 @@
      "position": 12,
      "type": "String",
      "unit": "Flag",
-     "description": "Label the age as preferred within its age type group",
+     "description": "Label as the preferred age to be used within this age type group",
      "notes": "A specimen can have one preferred age (experiment) per age interpretation group. For example, in each sample there could be one preferred eruption age interpretation and one preferred alteration age interpretation, which depends on the different specimen materials dated.",
      "examples": [
       "True",
@@ -2695,7 +2730,7 @@
      "type": "Number",
      "unit": "Custom",
      "description": "One sigma standard error including analytical uncertainties only",
-     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does neither include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
+     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does not include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
      "examples": [
       "1.5",
       ".98",
@@ -2882,11 +2917,11 @@
      ]
     },
     "40ar_39ar_ratio": {
-     "label": "Calculated ⁴⁰Ar/³⁹Ar Ratio",
+     "label": "Calculated ⁴⁰Ar(rad)/³⁹Ar(rad) Ratio",
      "group": "Age",
      "position": 27,
      "type": "Number",
-     "description": "Calculated ⁴⁰Ar/³⁹Ar ratio determined from averaging over experiment or from intercepts in isochron calculations",
+     "description": "Calculated ⁴⁰Ar(rad)/³⁹Ar(rad) ratio determined from averaging over experiment or from intercepts in isochron calculations",
      "examples": [
       "0.327817"
      ],
@@ -2899,7 +2934,7 @@
      "group": "Age",
      "position": 28,
      "type": "Number",
-     "description": "One sigma uncertainty on calculated ⁴⁰Ar/³⁹Ar ratio",
+     "description": "One sigma uncertainty on calculated ⁴⁰Ar(rad)/³⁹Ar(rad) ratio",
      "examples": [
       "1.63E-03"
      ],
@@ -2982,7 +3017,7 @@
      "position": 34,
      "type": "List",
      "description": "Colon-delimited list of instrument codes",
-     "notes": "It is prefered to use a persistent ID (PID). For more info on instrument PIDs see: https://datacite.org/blog/pids-for-instruments-a-way-forward/",
+     "notes": "It is preferred to use a persistent ID (PID). For more info on instrument PIDs see: https://datacite.org/blog/pids-for-instruments-a-way-forward/",
      "examples": [
       "https://www.fdsn.org/networks/detail/SH/",
       "SIO-Bubba",
@@ -3000,7 +3035,7 @@
      "description": "Colon-delimited list of software used for data collection, reduction, and analysis",
      "examples": [
       "Mass Spec 5.02",
-      " ArArCALC v2.5.2"
+      "ArArCALC v2.5.2"
      ],
      "validations": [
       "recommended()"
@@ -3011,7 +3046,7 @@
      "group": "Metadata",
      "position": 36,
      "type": "List",
-     "description": "Colon-delimited list of EarthRef handles, ORCIDs, or names and emails for analysts, technicians, or scientists who ran the experiment.",
+     "description": "Colon-delimited list of EarthRef handles, ORCIDs, or names and emails for analysts, technicians, or scientists who ran the experiment",
      "examples": [
       "@user1:@user2:0000-0002-9000-2100:Not A. Member <no.earthref.handle@gmail.com>"
      ],
@@ -3024,7 +3059,7 @@
      "group": "Metadata",
      "position": 37,
      "type": "List",
-     "description": "Colon-delimited list of EarthRef handles, ORCIDs, or names and emails for analysts, technicians, or scientists who ran the experiment.",
+     "description": "Colon-delimited list of EarthRef handles, ORCIDs, or names and emails for analysts, technicians, or scientists who ran the experiment",
      "examples": [
       "@user1:@user2:0000-0002-9000-2100:Not A. Member <no.earthref.handle@gmail.com>"
      ],
@@ -3128,7 +3163,7 @@
      "type": "Number",
      "unit": "Custom",
      "description": "One sigma standard error including analytical uncertainties only",
-     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does neither include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
+     "notes": "Includes uncertainties in the measurements themselves only. These typically include uncertainties on the measured intercept values, baseline corrections, blank corrections, atmospheric corrections, mass fractionation corrections, collector calibration corrections, irradiation produced interference corrections. This does not include the measured flux monitor J-value uncertainty nor any applied external uncertainties from the used decay constants and the flux monitor age.",
      "examples": [
       "1.5",
       ".98",
@@ -3161,11 +3196,12 @@
      ]
     },
     "percent_40ar_radiogenic": {
-     "label": "Percent of Radiogenic ⁴⁰Ar (in %)",
+     "label": "Percent of Radiogenic ⁴⁰Ar",
      "group": "Measurement Step",
      "position": 8,
      "type": "Number",
-     "description": "Percent of ⁴⁰Ar from radiogenic ⁴⁰K source (in %)",
+     "unit": "Percent",
+     "description": "Percent of ⁴⁰Ar from radiogenic ⁴⁰K source",
      "examples": [
       "75.056859"
      ],
@@ -3183,6 +3219,7 @@
      "group": "Measurement Step",
      "position": 9,
      "type": "Number",
+     "unit": "Percent",
      "description": "Percent ³⁹Ar of total ³⁹Ar (step size)",
      "examples": [
       "0.699600"
@@ -3201,7 +3238,7 @@
      "group": "Measurement Step",
      "position": 10,
      "type": "Number",
-     "description": "Potassium to calcium ratio calculated from the Ar gas measurements ",
+     "description": "Potassium to calcium ratio calculated from the Ar gas measurements",
      "examples": [
       "0.023552"
      ],
@@ -3259,6 +3296,7 @@
      "position": 14,
      "type": "String",
      "description": "Indicating if a standard (s), flux monitor (f), or an unknown (u) measurement",
+     "notes": "Unknown (u) is a normal specimen you want to know the age of",
      "examples": [
       "s",
       "f",
@@ -3289,7 +3327,7 @@
      "type": "String",
      "description": "Temperature Unit",
      "examples": [
-      "Celcius",
+      "Celsius",
       "Watts"
      ],
      "validations": [
@@ -3315,7 +3353,7 @@
      "group": "Intercepts",
      "position": 18,
      "type": "Number",
-     "description": "³⁶Ar isotopic signal evolution corrected extrapolated back to zero time. ",
+     "description": "³⁶Ar isotopic signal evolution corrected extrapolated back to zero time",
      "examples": [
       "0.049369"
      ],
@@ -3341,13 +3379,17 @@
      "group": "Intercepts",
      "position": 20,
      "type": "String",
-     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal.",
+     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal",
      "examples": [
       "Linear",
       "Parabolic",
-      "Cubic"
+      "Cubic",
+      "Exponential",
+      "Average",
+      "Not Specified"
      ],
      "validations": [
+      "cv(\"regression_type\")",
       "recommended()"
      ]
     },
@@ -3356,7 +3398,7 @@
      "group": "Intercepts",
      "position": 21,
      "type": "Number",
-     "description": "³⁷Ar isotopic signal evolution corrected extrapolated back to zero time. ",
+     "description": "³⁷Ar isotopic signal evolution corrected extrapolated back to zero time",
      "examples": [
       "0.490369"
      ],
@@ -3369,7 +3411,7 @@
      "group": "Intercepts",
      "position": 22,
      "type": "Number",
-     "description": "Standard deviation of the corrected ³⁶Ar intercept at one sigma",
+     "description": "Standard deviation of the corrected ³⁷Ar intercept at one sigma",
      "examples": [
       "0.030336"
      ],
@@ -3382,13 +3424,17 @@
      "group": "Intercepts",
      "position": 23,
      "type": "String",
-     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal.",
+     "description": "Type of fit to the decay (regression) of the ³⁷Ar ionic gas signal",
      "examples": [
       "Linear",
       "Parabolic",
-      "Cubic"
+      "Cubic",
+      "Exponential",
+      "Average",
+      "Not Specified"
      ],
      "validations": [
+      "cv(\"regression_type\")",
       "recommended()"
      ]
     },
@@ -3397,7 +3443,7 @@
      "group": "Intercepts",
      "position": 24,
      "type": "Number",
-     "description": "³⁸Ar isotopic signal evolution corrected extrapolated back to zero time. ",
+     "description": "³⁸Ar isotopic signal evolution corrected extrapolated back to zero time",
      "examples": [
       "-0.017148"
      ],
@@ -3410,7 +3456,7 @@
      "group": "Intercepts",
      "position": 25,
      "type": "Number",
-     "description": "Standard deviation of the corrected ³⁶Ar intercept at one sigma",
+     "description": "Standard deviation of the corrected ³⁸Ar intercept at one sigma",
      "examples": [
       "0.025811"
      ],
@@ -3423,13 +3469,17 @@
      "group": "Intercepts",
      "position": 26,
      "type": "String",
-     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal.",
+     "description": "Type of fit to the decay (regression) of the ³⁸Ar ionic gas signal",
      "examples": [
       "Linear",
       "Parabolic",
-      "Cubic"
+      "Cubic",
+      "Exponential",
+      "Average",
+      "Not Specified"
      ],
      "validations": [
+      "cv(\"regression_type\")",
       "recommended()"
      ]
     },
@@ -3438,7 +3488,7 @@
      "group": "Intercepts",
      "position": 27,
      "type": "Number",
-     "description": "³⁹Ar isotopic signal evolution corrected extrapolated back to zero time. ",
+     "description": "³⁹Ar isotopic signal evolution corrected extrapolated back to zero time",
      "examples": [
       "1.416676"
      ],
@@ -3451,7 +3501,7 @@
      "group": "Intercepts",
      "position": 28,
      "type": "Number",
-     "description": "Standard deviation of the corrected ³⁶Ar intercept at one sigma",
+     "description": "Standard deviation of the corrected ³⁹Ar intercept at one sigma",
      "examples": [
       "0.026428"
      ],
@@ -3464,13 +3514,17 @@
      "group": "Intercepts",
      "position": 29,
      "type": "String",
-     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal.",
+     "description": "Type of fit to the decay (regression) of the ³⁹Ar ionic gas signal",
      "examples": [
       "Linear",
       "Parabolic",
-      "Cubic"
+      "Cubic",
+      "Exponential",
+      "Average",
+      "Not Specified"
      ],
      "validations": [
+      "cv(\"regression_type\")",
       "recommended()"
      ]
     },
@@ -3479,7 +3533,7 @@
      "group": "Intercepts",
      "position": 30,
      "type": "Number",
-     "description": "⁴⁰Ar isotopic signal evolution corrected extrapolated back to zero time. ",
+     "description": "⁴⁰Ar isotopic signal evolution corrected extrapolated back to zero time",
      "examples": [
       "33.930073"
      ],
@@ -3492,7 +3546,7 @@
      "group": "Intercepts",
      "position": 31,
      "type": "Number",
-     "description": "Standard deviation of the corrected ³⁶Ar intercept at one sigma",
+     "description": "Standard deviation of the corrected ⁴⁰Ar intercept at one sigma",
      "examples": [
       "0.029470"
      ],
@@ -3505,13 +3559,17 @@
      "group": "Intercepts",
      "position": 32,
      "type": "String",
-     "description": "Type of fit to the decay (regression) of the ³⁶Ar ionic gas signal.",
+     "description": "Type of fit to the decay (regression) of the ⁴⁰Ar ionic gas signal",
      "examples": [
       "Linear",
       "Parabolic",
-      "Cubic"
+      "Cubic",
+      "Exponential",
+      "Average",
+      "Not Specified"
      ],
      "validations": [
+      "cv(\"regression_type\")",
       "recommended()"
      ]
     },
@@ -3710,11 +3768,15 @@
      "type": "String",
      "description": "Type of interpolation used for calculating the mass discrimination values",
      "examples": [
-      "Linear"
+      "Linear",
+      "Power",
+      "Exponential",
+      "None",
+      "Not Specified"
      ],
      "validations": [
       "cv(\"mdf_law\")",
-      "required()"
+      "requiredUnlessLegacy()"
      ]
     },
     "mdf_40ar_36ar_standard_ratio": {
@@ -3750,7 +3812,7 @@
      "group": "Isotopic Ratios",
      "position": 50,
      "type": "Number",
-     "description": "Total ³⁶Ar ³⁹Ar ratio corrected for the blank",
+     "description": "Total ³⁶Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "0.0209"
      ],
@@ -3763,7 +3825,7 @@
      "group": "Isotopic Ratios",
      "position": 51,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ³⁶Ar ³⁹Ar ratio corrected for the blank",
+     "description": "One sigma uncertainty on the total ³⁶Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "0.000833"
      ],
@@ -3772,11 +3834,11 @@
      ]
     },
     "total_37ar_39ar_ratio": {
-     "label": "Total ³⁷Ar ³⁹Ar  Ratio",
+     "label": "Total ³⁷Ar ³⁹Ar Ratio",
      "group": "Isotopic Ratios",
      "position": 52,
      "type": "Number",
-     "description": "Total ³⁷Ar ³⁹Ar ratio corrected for the blank",
+     "description": "Total ³⁷Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "20.809429"
      ],
@@ -3785,11 +3847,11 @@
      ]
     },
     "total_37ar_39ar_ratio_sigma": {
-     "label": "Total ³⁷Arr ³⁹Ar K Ratio (One Sigma)",
+     "label": "Total ³⁷Ar ³⁹Ar Ratio (One Sigma)",
      "group": "Isotopic Ratios",
      "position": 53,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ³⁷Ar ³⁹Ar ratio corrected for the blank",
+     "description": "One sigma uncertainty on the total ³⁷Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "0.5689"
      ],
@@ -3802,7 +3864,7 @@
      "group": "Isotopic Ratios",
      "position": 54,
      "type": "Number",
-     "description": "Total ⁴⁰Ar ³⁹Ar ratio corrected for the blank",
+     "description": "Total ⁴⁰Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "14.521598"
      ],
@@ -3815,7 +3877,7 @@
      "group": "Isotopic Ratios",
      "position": 55,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ⁴⁰Ar ³⁹Ar ratio corrected for the blank",
+     "description": "One sigma uncertainty on the total ⁴⁰Ar ³⁹Ar ratio corrected for the blank, baselines, mass discrimination, and collector calibrations",
      "examples": [
       "0.439796"
      ],
@@ -3828,7 +3890,7 @@
      "group": "Isotopic Ratios",
      "position": 56,
      "type": "Number",
-     "description": "⁴⁰Ar radiogenic to ³⁹Ar from potassium ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "⁴⁰Ar radiogenic to ³⁹Ar from potassium ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.145"
      ],
@@ -3841,7 +3903,7 @@
      "group": "Isotopic Ratios",
      "position": 57,
      "type": "Number",
-     "description": "One sigma uncertainty on the ⁴⁰Ar radiogenic to ³⁹Ar from potassium ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "One sigma uncertainty on the ⁴⁰Ar radiogenic to ³⁹Ar from potassium ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0025"
      ],
@@ -3854,7 +3916,7 @@
      "group": "Isotopic Ratios",
      "position": 58,
      "type": "Number",
-     "description": "³⁹Ar K ³⁶Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "³⁹Ar K ³⁶Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "61.281091"
      ],
@@ -3867,7 +3929,7 @@
      "group": "Isotopic Ratios",
      "position": 59,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ³⁹Ar K ³⁶Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "One sigma uncertainty on the total ³⁹Ar K ³⁶Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "3.278702"
      ],
@@ -3880,7 +3942,7 @@
      "group": "Isotopic Ratios",
      "position": 60,
      "type": "Number",
-     "description": "⁴⁰Ar Rad Atm ³⁶Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "⁴⁰Ar Rad Atm ³⁶Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "1185.399405"
      ],
@@ -3893,7 +3955,7 @@
      "group": "Isotopic Ratios",
      "position": 61,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ⁴⁰Ar Rad Atm ³⁶Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "One sigma uncertainty on the total ⁴⁰Ar Rad Atm ³⁶Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "55.849511"
      ],
@@ -3906,7 +3968,7 @@
      "group": "Isotopic Ratios",
      "position": 62,
      "type": "Number",
-     "description": "Total ³⁹Ar K ⁴⁰Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "Total ³⁹Ar K ⁴⁰Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0517"
      ],
@@ -3919,7 +3981,7 @@
      "group": "Isotopic Ratios",
      "position": 63,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ³⁹Ar K ⁴⁰Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "One sigma uncertainty on the total ³⁹Ar K ⁴⁰Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.00133"
      ],
@@ -3932,7 +3994,7 @@
      "group": "Isotopic Ratios",
      "position": 64,
      "type": "Number",
-     "description": "Total ³⁶Ar Atm ⁴⁰Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "Total ³⁶Ar Atm ⁴⁰Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.000844"
      ],
@@ -3945,7 +4007,7 @@
      "group": "Isotopic Ratios",
      "position": 65,
      "type": "Number",
-     "description": "One sigma uncertainty on the total ³⁶Ar Atm ⁴⁰Ar ratio corrected for the blank, air, and spurious irradiation production",
+     "description": "One sigma uncertainty on the total ³⁶Ar Atm ⁴⁰Ar ratio corrected for the blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000397"
      ],
@@ -3984,7 +4046,7 @@
      "group": "Isotopic Components",
      "position": 68,
      "type": "Number",
-     "description": "Corrected ³⁶Ar atmospheric",
+     "description": "³⁶Ar atmospheric corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0236"
      ]
@@ -3994,7 +4056,7 @@
      "group": "Isotopic Components",
      "position": 69,
      "type": "Number",
-     "description": "One sigma uncertainty on the corrected ³⁶Ar atmospheric value",
+     "description": "One sigma uncertainty on the ³⁶Ar atmospheric value corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.00111"
      ]
@@ -4004,7 +4066,7 @@
      "group": "Isotopic Components",
      "position": 70,
      "type": "Number",
-     "description": "Corrected ³⁶Ar cosmogenic",
+     "description": "³⁶Ar cosmogenic corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0"
      ]
@@ -4014,7 +4076,7 @@
      "group": "Isotopic Components",
      "position": 71,
      "type": "Number",
-     "description": "One sigma uncertainty on the corrected ³⁶Ar cosmogenic value",
+     "description": "One sigma uncertainty on the ³⁶Ar cosmogenic value corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0"
      ]
@@ -4317,7 +4379,7 @@
      "group": "Relative Abundances",
      "position": 101,
      "type": "Number",
-     "description": "Corrected ³⁶Ar total relative abundance",
+     "description": "³⁶Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000082"
      ],
@@ -4330,7 +4392,7 @@
      "group": "Relative Abundances",
      "position": 102,
      "type": "Number",
-     "description": "Corrected ³⁶Ar total relative abundance uncertainty at one sigma",
+     "description": "One sigma uncertainty on the ³⁶Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000121"
      ],
@@ -4343,7 +4405,7 @@
      "group": "Relative Abundances",
      "position": 103,
      "type": "Number",
-     "description": "Corrected ³⁷Ar total relative abundance",
+     "description": "³⁷Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000082"
      ],
@@ -4356,7 +4418,7 @@
      "group": "Relative Abundances",
      "position": 104,
      "type": "Number",
-     "description": "Corrected ³⁷Ar total relative abundance uncertainty at one sigma",
+     "description": "One sigma uncertainty on the ³⁷Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000121"
      ],
@@ -4369,7 +4431,7 @@
      "group": "Relative Abundances",
      "position": 105,
      "type": "Number",
-     "description": "Corrected ³⁸Ar total relative abundance",
+     "description": "³⁸Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000082"
      ],
@@ -4382,7 +4444,7 @@
      "group": "Relative Abundances",
      "position": 106,
      "type": "Number",
-     "description": "Corrected ³⁸Ar total relative abundance uncertainty at one sigma",
+     "description": "One sigma uncertainty on the ³⁸Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000121"
      ],
@@ -4395,7 +4457,7 @@
      "group": "Relative Abundances",
      "position": 107,
      "type": "Number",
-     "description": "Corrected ³⁹Ar total relative abundance",
+     "description": "³⁹Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000082"
      ],
@@ -4408,7 +4470,7 @@
      "group": "Relative Abundances",
      "position": 108,
      "type": "Number",
-     "description": "Corrected ³⁹Ar total relative abundance uncertainty at one sigma",
+     "description": "One sigma uncertainty on the ³⁹Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000121"
      ],
@@ -4421,7 +4483,7 @@
      "group": "Relative Abundances",
      "position": 109,
      "type": "Number",
-     "description": "Corrected ⁴⁰Ar total relative abundance",
+     "description": "⁴⁰Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000082"
      ],
@@ -4434,7 +4496,7 @@
      "group": "Relative Abundances",
      "position": 110,
      "type": "Number",
-     "description": "Corrected ⁴⁰Ar total relative abundance uncertainty at one sigma",
+     "description": "One sigma uncertainty on the ⁴⁰Ar total relative abundance corrected for blank, baselines, mass discrimination, collector calibrations, and spurious irradiation production",
      "examples": [
       "0.0000121"
      ],

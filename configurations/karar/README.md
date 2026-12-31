@@ -17,6 +17,14 @@ Version 1.0 in `data_models/`.
 within 1.0). Their `former_names` keep files written with the old names loading: a save
 writes the new header (docs/storage-and-migration.md).
 
+The model follows earthref/KArAr `lib/configs/karar/data_models/1.0.js` as of 2026-12-30
+(N. Jarboe, after A. Koppers's review): `specimens.decay_con_40k_citation` became three
+citations (`decay_con_40k_tot_citation`, which takes the old column's values through
+`former_names`, plus `_beta_citation` and `_elect_citation`); the ³⁹Ar and ³⁷Ar decay
+constants are per year (`1/a`), no longer per hour, like the other decay constants;
+`grain_size_large` is a Number. Values contributed before then are per hour until their
+files are uploaded again.
+
 ## Vocabularies
 
 `controlled_vocabularies.json` and `suggested_vocabularies.json`.
