@@ -37,6 +37,9 @@ class SearchOut(BaseModel):
 async def save_search(
     body: SaveIn, node: NodeDep, session: SessionDep, user: OptionalUser
 ) -> SearchOut:
+    """Save a search's state and get an id for a short link to it. The state is stored in canonical
+    form (empty fields dropped), so the same search gets the same id. 422 for an unknown field;
+    413 when the state is over 16 kB."""
     try:
         check_size(body.state)
     except StateTooLarge as exc:
@@ -208,6 +211,8 @@ async def open_search(
     level: str | None = Query(None, max_length=64),
     view: str | None = Query(None, max_length=64),
 ) -> SearchOut:
+    """A saved search's state, by id. Each call counts as an opening in the node's usage
+    statistics; `level` and `view` record where it was opened. 404 for an unknown id."""
     row = await session.get(SavedSearch, sid)
     if row is None:
         raise HTTPException(404, "no such search")

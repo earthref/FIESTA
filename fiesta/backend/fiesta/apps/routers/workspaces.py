@@ -29,6 +29,8 @@ class MemberIn(BaseModel):
 
 @router.get("")
 async def list_workspaces(session: SessionDep, user: CurrentUser, node: NodeDep):
+    """The shared workspaces the caller owns or is a member of, with their role in each. Admins see
+    all of them."""
     rows = (await session.execute(select(Workspace))).scalars()
     result = []
     for w in rows:
@@ -53,6 +55,7 @@ async def list_workspaces(session: SessionDep, user: CurrentUser, node: NodeDep)
 async def create_workspace(
     payload: WorkspaceIn, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
+    """Create a shared workspace owned by the caller."""
     w = Workspace(name=payload.name, owner_id=user.id)
     session.add(w)
     await session.commit()
@@ -63,6 +66,8 @@ async def create_workspace(
 async def member_put(
     workspace_id: int, payload: MemberIn, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
+    """Add a member to the workspace or change their role: `viewer` reads its contributions,
+    `editor` also saves them. The owner only. 404 for an unknown user."""
     await workspace_owner(session, workspace_id, user, node.node.slug)
     if await session.get(User, payload.user_id) is None:
         raise HTTPException(404, "user not found")
@@ -92,6 +97,7 @@ async def member_put(
 async def member_delete(
     workspace_id: int, user_id: int, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
+    """Remove a member from the workspace. The owner only."""
     await workspace_owner(session, workspace_id, user, node.node.slug)
     member = await session.get(WorkspaceMember, (workspace_id, user_id))
     if member:
@@ -110,6 +116,8 @@ async def member_delete(
 async def assign(
     workspace_id: int, contribution_id: int, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
+    """Put a contribution into a workspace the caller owns, sharing it with its members. The
+    contribution must be the caller's own, or the caller a node admin; otherwise 404."""
     await workspace_owner(session, workspace_id, user, node.node.slug)
     c = await session.get(Contribution, contribution_id)
     if (

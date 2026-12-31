@@ -10,6 +10,9 @@ router = APIRouter(prefix="/config", tags=["config"])
 
 @router.get("")
 async def get_config(node: NodeDep) -> dict:
+    """A node's public configuration: its identity and branding, search levels and filters, data
+    model versions, pages, enabled plugins and their options. This is what the web app builds
+    itself from."""
     config = node.public_config()
     # Plugins may contribute extra search tabs and per-plugin UI options.
     plugins = active_plugins(node)
@@ -47,6 +50,8 @@ async def get_page(node: NodeDep, slug: str) -> dict:
 
 @router.get("/data-models/{version}")
 async def get_data_model(node: NodeDep, version: str) -> dict:
+    """The full data model of a node for one version: its tables and columns with their types,
+    validations and descriptions. 404 for an unknown version."""
     try:
         return node.load_data_model(version)
     except KeyError:
@@ -55,11 +60,15 @@ async def get_data_model(node: NodeDep, version: str) -> dict:
 
 @router.get("/vocabularies/controlled")
 async def get_controlled_vocabularies(node: NodeDep) -> dict:
+    """The node's controlled vocabularies, by name: `{label, database_column, items}`. A column
+    validated against one accepts only its items."""
     return node.load_controlled_vocabularies()
 
 
 @router.get("/vocabularies/suggested")
 async def get_suggested_vocabularies(node: NodeDep) -> dict:
+    """The node's suggested vocabularies, in the same shape as the controlled ones. Their items are
+    offered when editing but other values are accepted."""
     return node.load_suggested_vocabularies()
 
 

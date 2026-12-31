@@ -82,6 +82,8 @@ async def workspace_out(session, contribution: Contribution, user) -> Contributi
 async def list_contributions(
     session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> list[ContributionOut]:
+    """The caller's contributions in this node, newest first: their own and those of the shared
+    workspaces they belong to, private and published."""
     result = await session.execute(
         select(Contribution)
         .where(Contribution.node == node.node.slug, Contribution.deleted_at.is_(None))
@@ -101,6 +103,8 @@ async def list_contributions(
 async def create_contribution(
     session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> ContributionOut:
+    """Create an empty private contribution for the caller, on the node's latest data model
+    version. Upload a file or save content to fill it."""
     contribution = Contribution(
         node=node.node.slug, contributor_id=user.id, data_model_version=node.data_model.latest
     )
@@ -113,6 +117,8 @@ async def create_contribution(
 async def get_contribution(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> ContributionOut:
+    """One contribution of the caller's workspace: its status, version, revisions and reference,
+    and whether the caller may publish it."""
     contribution = await _own_contribution(session, node, user, contribution_id, write=False)
     return await workspace_out(session, contribution, user)
 
@@ -127,6 +133,12 @@ async def upload_file(
     expected_revision: str | None = Header(None, alias="If-Match"),
     request_key: str = Header(..., alias="Idempotency-Key"),
 ) -> ContributionOut:
+    """Upload the contribution's file (multipart `file`), replacing its content as a new revision,
+    and queue it for validation and indexing. `Idempotency-Key` is required; `If-Match` names
+    the revision being replaced and may be omitted only for the first upload.
+
+    A file in an older data model version is stored upgraded to the latest, with the original and
+    an upgrade report kept as attachments. 422 for an empty file."""
     contribution = await _own_contribution(
         session, node, user, contribution_id, allow_activated=False
     )
@@ -209,6 +221,8 @@ async def import_tables(
 async def validate(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> JobOut:
+    """Queue a validation of the contribution's current revision and return its `job_id`. Read the
+    result from `/validation`. 409 before a file has been uploaded."""
     contribution = await _own_contribution(session, node, user, contribution_id)
     if not contribution.filename:
         raise HTTPException(409, "upload a file before validating")
@@ -226,6 +240,8 @@ async def validate(
 async def get_validation(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> ValidationOut:
+    """The latest validation result of the contribution: its errors and warnings by table, column
+    and row. 404 when it has never been validated."""
     await _own_contribution(session, node, user, contribution_id, write=False)
     result = await svc.latest_validation(session, contribution_id)
     if result is None:
@@ -246,6 +262,8 @@ async def set_reference(
     contribution_id: int,
     payload: ReferenceIn,
 ) -> ContributionOut:
+    """Set the DOI of the publication the contribution belongs to. Its metadata is looked up at
+    Crossref and DataCite; a DOI they did not know is asked for again on each save."""
     contribution = await _own_contribution(session, node, user, contribution_id)
     await save_revision(
         session,
@@ -382,6 +400,12 @@ async def set_fields(
 async def activate(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> ContributionOut:
+    """Publish the contribution. It must be processed (`status` `ready`) and pass validation, its
+    contributor's profile must be complete (names, affiliation, verified email), and where the
+    node requires a reference its DOI must resolve; otherwise 409 naming what is missing.
+
+    A new version of a published contribution can be published by that contribution's contributors
+    or a node admin; anyone else gets a 403 and asks an admin to approve it."""
     contribution = await _own_contribution(session, node, user, contribution_id)
     if contribution.is_activated:
         raise HTTPException(409, "contribution is already published")
@@ -447,6 +471,8 @@ async def deactivate(
 ) -> ContributionOut:
     # Published data is a public record: contributors correct it with a new
     # version, and only a node admin withdraws it.
+    """Withdraw a published contribution. Node admins only (403 otherwise): contributors correct
+    published data by publishing a new version. 409 when it is not published."""
     if not user.is_node_admin(node.node.slug):
         raise HTTPException(403, "only a node admin can unpublish a contribution")
     contribution = await _own_contribution(session, node, user, contribution_id)
@@ -460,6 +486,7 @@ async def deactivate(
 async def delete(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> None:
+    """Delete a private contribution. A published contribution cannot be deleted."""
     contribution = await _own_contribution(
         session, node, user, contribution_id, allow_activated=False
     )
@@ -498,6 +525,9 @@ class ReassignIn(BaseModel):
 async def reassign(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, payload: ReassignIn
 ) -> ContributionOut:
+    """Hand a private contribution to another account, named by email or handle. Only its
+    contributor or a node admin may (403 for an editor of a shared workspace). 404 for an
+    unknown account; 409 when it is published or already theirs."""
     contribution = await _own_contribution(session, node, user, contribution_id)
     # A shared workspace's editors may change the data, not who owns it.
     if contribution.contributor_id != user.id and not user.is_node_admin(node.node.slug):
@@ -526,6 +556,8 @@ class RestoreIn(BaseModel):
 
 @router.get("/{contribution_id}/revisions")
 async def history(session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int):
+    """The contribution's revisions: for each its parent, who saved it, the operation, when, and
+    its files."""
     await _own_contribution(session, node, user, contribution_id, write=False)
     rows = (
         await session.execute(
@@ -555,6 +587,8 @@ async def content(
     contribution_id: int,
     revision_id: str | None = None,
 ):
+    """The text of the contribution's file, at the current revision or at `revision_id`. Before
+    anything has been saved the text is empty and `revision_id` is null."""
     c = await _own_contribution(session, node, user, contribution_id, write=False)
     # Nothing saved yet: an empty text, which the editor opens as an empty grid.
     if revision_id is None and not c.head_revision and not c.filename:
@@ -567,6 +601,9 @@ async def content(
 async def edit(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, payload: EditIn
 ):
+    """Save new text for the contribution's file as a new revision. `expected_revision` must be the
+    revision the edit started from (a conflict is refused, not merged) and `request_key` makes a
+    retry safe."""
     c = await _own_contribution(session, node, user, contribution_id)
     name = c.filename or svc.default_filename(node, c.id)
     await save_revision(
@@ -593,6 +630,8 @@ async def restore(
     revision_id: str,
     payload: RestoreIn,
 ):
+    """Make an earlier revision's content the current one, as a new revision. History is kept:
+    nothing is removed."""
     c = await _own_contribution(session, node, user, contribution_id)
     await save_revision(
         session,
@@ -668,6 +707,7 @@ async def attachment_download(
     name: str,
     revision_id: str | None = None,
 ):
+    """The bytes of one attachment, at the current revision or at `revision_id`."""
     c = await _own_contribution(session, node, user, contribution_id, write=False)
     return Response(
         await revision_file(session, node, c, name, revision_id),
@@ -686,6 +726,9 @@ async def attachment_upload(
     expected_revision: str | None = Header(None, alias="If-Match"),
     request_key: str = Header(..., alias="Idempotency-Key"),
 ):
+    """Add or replace an attachment (multipart `file`) as a new revision, with `Idempotency-Key`
+    and `If-Match` as for the file upload. 409 for the name of the contribution's own file or of
+    a file kept by the upload tool."""
     c = await _own_contribution(session, node, user, contribution_id)
     snapshot = await snapshot_for(session, c)
     if safe_name(name) == snapshot["canonical"]:
@@ -716,6 +759,8 @@ async def attachment_remove(
     name: str,
     payload: RestoreIn,
 ):
+    """Remove an attachment, as a new revision. 404 when there is none of that name; 409 when it is
+    locked, either kept by the upload tool or named by a row of the data."""
     c = await _own_contribution(session, node, user, contribution_id)
     card = next((a for a in await _attachment_cards(session, node, c) if a["name"] == name), None)
     if card is None:
@@ -788,6 +833,8 @@ async def new_version(session: SessionDep, node: NodeDep, user: CurrentUser, con
 async def historical_validation(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, revision_id: str
 ):
+    """The validation reports recorded against one revision of the contribution. 404 for an unknown
+    revision."""
     from fiesta.db.models import ValidationResult
 
     await _own_contribution(session, node, user, contribution_id, write=False)

@@ -179,6 +179,9 @@ async def _fetch_undersea() -> tuple[str, bytes]:
 
 @router.get("/undersea-features")
 async def get_undersea_features() -> Response:
+    """The IHO-IOC GEBCO Gazetteer of Undersea Feature Names as a GeoJSON `FeatureCollection`. Each
+    feature has a `name` and a `kind` (`point`, `line` or `area`); areas are reduced to their
+    middle point. Fetched from NOAA NCEI once a day and cached."""
     return _response(await _cached("undersea-features", _fetch_undersea))
 
 
@@ -212,6 +215,9 @@ def _revalidated(path: Path, if_none_match: str | None) -> Response:
 
 @router.get("/{name}")
 async def get_basemap(name: str) -> Response:
+    """A basemap image for result thumbnails, as a plate carrée JPEG: `world` (Esri Ocean),
+    `arctic` (its Arctic band) or `moon` (LROC WAC). Fetched from the upstream service once a
+    day and cached. 404 for any other name."""
     url = IMAGES.get(name)
     if url is None:
         raise HTTPException(404, f"unknown basemap image {name!r}")

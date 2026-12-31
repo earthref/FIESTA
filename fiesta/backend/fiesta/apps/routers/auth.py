@@ -278,6 +278,8 @@ async def login(
 
 @router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser, session: SessionDep) -> UserOut:
+    """The signed-in account: names, affiliation, handle, ORCID iD, whether the email is verified,
+    which sign-in methods are connected, and what its publication profile still lacks."""
     return await me_out(session, user)
 
 
@@ -367,11 +369,14 @@ async def local_login(session: SessionDep) -> TokenOut | None:
 
 @router.get("/settings")
 async def settings(user: CurrentUser):
+    """The signed-in account's saved settings: a JSON object the web app keeps preferences in."""
     return user.settings
 
 
 @router.put("/settings")
 async def save_settings(payload: dict, user: CurrentUser, session: SessionDep):
+    """Replace the signed-in account's settings with the JSON object in the body. 422 when it is
+    over 16 KiB."""
     import json
 
     if len(json.dumps(payload)) > 16384:

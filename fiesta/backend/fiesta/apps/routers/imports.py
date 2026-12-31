@@ -61,6 +61,9 @@ async def _commit(session) -> None:
 
 @router.get("")
 async def list_templates(session: SessionDep, node: NodeDep, user: CurrentUser) -> list[dict]:
+    """The caller's saved import templates for this node, by name. A template is the settings of
+    one import (how a file's columns map to the data model), kept for the next file of the same
+    layout."""
     rows = await session.execute(
         select(ImportTemplate)
         .where(ImportTemplate.user_id == user.id, ImportTemplate.node == node.node.slug)
@@ -73,6 +76,7 @@ async def list_templates(session: SessionDep, node: NodeDep, user: CurrentUser) 
 async def create_template(
     payload: TemplateIn, session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> dict:
+    """Save the settings of an import as a named template."""
     t = ImportTemplate(
         user_id=user.id,
         node=node.node.slug,
@@ -102,5 +106,6 @@ async def update_template(
 async def delete_template(
     template_id: int, session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> None:
+    """Delete one of the caller's import templates. 404 for another user's."""
     await session.delete(await _own(session, node, user, template_id))
     await session.commit()
