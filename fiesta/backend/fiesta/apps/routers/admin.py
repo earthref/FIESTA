@@ -139,6 +139,8 @@ async def list_users(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
 ) -> dict:
+    """Accounts, for any admin: `{total, users}`, a page of `limit` from `offset`. `q` searches
+    them and `role` keeps only super admins (`super`) or node admins (`node`)."""
     stmt = select(User)
     if q.strip():
         like = f"%{q.strip().lower()}%"
@@ -192,6 +194,7 @@ async def _set_roles(session, target: User, slugs: list[str], actor: User) -> No
 
 @router.post("/users", status_code=201)
 async def create_user(payload: UserCreateIn, session: SessionDep, actor: SuperAdmin):
+    """Create an account. Super admins only."""
     email = payload.email.strip().lower()
     await ensure_unique_user_fields(session, email, payload.handle, payload.orcid)
     user = User(
@@ -210,6 +213,9 @@ async def create_user(payload: UserCreateIn, session: SessionDep, actor: SuperAd
 
 @router.patch("/users/{user_id}")
 async def patch_user(user_id: int, payload: UserPatchIn, session: SessionDep, actor: SuperAdmin):
+    """Change an account's fields, or replace its node-admin roles with `admin_nodes` (a list of
+    node slugs). Super admins only. 404 for an unknown user; 409 when it would demote the last
+    super admin."""
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(404, "user not found")
@@ -367,6 +373,8 @@ async def admin_config(user: AnyAdmin) -> dict:
 
 @router.get("/nodes")
 async def list_nodes(session: SessionDep, user: AnyAdmin) -> list[dict]:
+    """The nodes the caller administers, each with its identity, whether it is served and
+    published, and the state of its draft."""
     require_editing()
     records = (await session.execute(select(NodeRecord).order_by(NodeRecord.key))).scalars()
     return [await _node_out(session, r) for r in records.all() if user.is_node_admin(r.slug)]
@@ -381,6 +389,8 @@ class NodeCreateIn(BaseModel):
 
 @router.post("/nodes", status_code=201)
 async def create_node(payload: NodeCreateIn, session: SessionDep, user: SuperAdmin):
+    """Create a node as a draft, copying the data models and vocabularies of the `template` node.
+    Super admins only. Nothing is served until the draft is published."""
     require_editing()
     try:
         record = await svc.create_node(
@@ -399,6 +409,8 @@ async def create_node(payload: NodeCreateIn, session: SessionDep, user: SuperAdm
 
 @router.get("/nodes/{slug}")
 async def get_node(record: AdminNode, session: SessionDep):
+    """One node, as in the list, plus its revision history and every available plugin with the JSON
+    schema of its options. Node admins."""
     return await _node_out(session, record, detail=True)
 
 
@@ -407,6 +419,7 @@ async def get_node(record: AdminNode, session: SessionDep):
 
 @router.put("/nodes/{slug}/admins/{user_id}", status_code=204)
 async def add_node_admin(record: AdminNode, user_id: int, session: SessionDep, user: CurrentUser):
+    """Make a user an admin of this node. 404 for an unknown user."""
     target = await session.get(User, user_id)
     if target is None:
         raise HTTPException(404, "user not found")
@@ -419,6 +432,7 @@ async def add_node_admin(record: AdminNode, user_id: int, session: SessionDep, u
 async def remove_node_admin(
     record: AdminNode, user_id: int, session: SessionDep, user: CurrentUser
 ):
+    """Remove a user's admin role on this node."""
     role = await session.get(NodeAdmin, (user_id, record.slug))
     if role is not None:
         await session.delete(role)
@@ -443,6 +457,8 @@ async def _revision(session, record: NodeRecord, rev: str) -> NodeRevision:
 
 @router.get("/nodes/{slug}/files")
 async def list_files(record: AdminNode, session: SessionDep, rev: str = "current"):
+    """The files of a node's configuration at a revision (`rev`, the current one by default), each
+    with its SHA-256, and what changed against the published revision."""
     revision = await _revision(session, record, rev)
     return {
         "revision": revision.number,
@@ -455,6 +471,8 @@ async def list_files(record: AdminNode, session: SessionDep, rev: str = "current
 
 @router.get("/nodes/{slug}/file")
 async def read_file(record: AdminNode, session: SessionDep, path: str, rev: str = "current"):
+    """One file of a node's configuration at a revision: its content (`utf-8` text or `base64`),
+    size and the draft's `lock_version`. 404 when the revision has no such path."""
     revision = await _revision(session, record, rev)
     try:
         content = await svc.read_file(session, revision, path)
@@ -498,6 +516,8 @@ def _draft_out(draft: NodeRevision) -> dict:
 
 @router.put("/nodes/{slug}/draft/file")
 async def put_file(record: AdminNode, payload: FileIn, session: SessionDep, user: CurrentUser):
+    """Write a file into the node's draft. JSON and YAML are checked for syntax. Send the
+    `lock_version` last read so a concurrent edit is refused, not overwritten."""
     content = (
         base64.b64decode(payload.content)
         if payload.encoding == "base64"
@@ -521,6 +541,7 @@ async def delete_file(
     path: str,
     lock_version: int | None = None,
 ):
+    """Remove a file from the node's draft."""
     try:
         draft = await svc.delete_file(session, record, user, path, lock_version)
     except (svc.ConfigError, svc.Conflict, KeyError) as exc:
@@ -581,6 +602,8 @@ class DraftIn(BaseModel):
 async def open_draft(
     record: AdminNode, session: SessionDep, user: CurrentUser, payload: DraftIn | None = None
 ):
+    """Open a draft of the node's configuration from the published revision, or from an earlier one
+    with `from_revision` to roll back."""
     try:
         draft = await svc.open_draft(
             session, record, user, payload.from_revision if payload else None
@@ -593,6 +616,7 @@ async def open_draft(
 
 @router.delete("/nodes/{slug}/draft", status_code=204)
 async def discard_draft(record: AdminNode, session: SessionDep):
+    """Discard the node's draft. The published configuration is unchanged."""
     try:
         await svc.discard_draft(session, record)
     except KeyError as exc:
@@ -646,6 +670,9 @@ async def _write_to_repo(revision: NodeRevision) -> None:
 
 @router.post("/nodes/{slug}/publish")
 async def publish(record: AdminNode, payload: PublishIn, session: SessionDep, user: CurrentUser):
+    """Validate the node's draft and make it the served configuration, with an optional `message`
+    for the history. Where the deployment publishes to a repository, the files are written there
+    as well."""
     try:
         revision = await svc.publish(
             session, record, user, payload.lock_version, payload.message.strip()

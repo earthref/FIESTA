@@ -333,6 +333,14 @@ async def search(
     # view that pages through thousands of matches (the poles map).
     source: Annotated[list[str] | None, Query(max_length=50)] = None,
 ) -> SearchPage:
+    """Search one level of a node (`table`: `contribution` or one of the node's search levels).
+    `query` is free text or `term:"value"` tokens; `size` and `from` page the results. Returns
+    `total` and `results`, the matching documents as `{summary, rows}`, plus `aggregations` when
+    `facets` is set.
+
+    A search covers the latest published version of each contribution. `versions=all` adds the
+    older versions, and `mine` (signed in) searches the caller's own contributions, in preparation
+    or published. 404 for an unknown table."""
     if table not in _level_tables(node):
         raise HTTPException(404, f"unknown search table {table!r}")
     level = next((lvl for lvl in _all_levels(node) if lvl.table == table), None)
@@ -1581,6 +1589,9 @@ async def _get_visible_contribution(
 async def get_contribution(
     session: SessionDep, node: NodeDep, contribution_id: int, private_key: str | None = None
 ) -> dict:
+    """The summary document of one contribution: its contribution block (version, contributor,
+    reference, timestamps) and the summary of each level. A private contribution needs its
+    `private_key`."""
     contribution = await _get_visible_contribution(session, node, contribution_id, private_key)
     doc = await _contribution_doc(node, contribution)
     # The stored canonical file and its archival checksum. What /download

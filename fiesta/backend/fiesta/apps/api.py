@@ -159,6 +159,8 @@ def create_app() -> FastAPI:
 
     @app.get("/v2/health-check", tags=["health"])
     async def health_check(session: SessionDep) -> dict:
+        """Whether the database, search and storage answer (`status` is `ok` or `degraded`), and
+        the keys of the repositories this API serves."""
         deployment = get_deployment()
         database = search = storage = False
         with suppress(Exception):
