@@ -275,13 +275,14 @@ it could not log in as a real user.
       upload to a published contribution into a new private one, and refuses to
       delete a published contribution. No bulk endpoint: a client uploads one
       contribution at a time.
-- [ ] **Upload one file with a contribution row through `api.earthref.org`**
-      (`POST /v1/MagIC/private`, then `PUT /v1/MagIC/private?id=<id> -F file=@<file>`)
-      and check the reference, lab names and description show in the private
-      workspace on the MagIC site. PR 25 was tested against a stand-in for the
-      index only; the live index mapping is strict, so a 500 here means it refused
-      a field. The reference still has to be confirmed on the site before
-      activation (the API does not look up its metadata).
+- [x] **Upload one file with a contribution row through `api.earthref.org`.** Done
+      2026-12-30 by Rupert (contribution 21032): reference, lab names, author and
+      description persisted and show in the private workspace on the MagIC site.
+- [ ] **Decide: fix the old API's public reads.** `GET /v1/MagIC/data?id=<id>`
+      returns any contribution, private or published, without a login or private
+      key (the published filter in `esGetContribution`, `src/v1/libs/es.ts`, is
+      commented out). Found 2026-12-30; `/v1/MagIC/download` not yet checked.
+      FIESTA's own `/v1` already requires the key.
 - [ ] Left open in the old API: two simultaneous `POST /v1/MagIC/private` calls can
       get the same ID (upload one at a time), and a file that does not parse still
       returns 202.
