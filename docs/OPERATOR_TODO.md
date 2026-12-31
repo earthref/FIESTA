@@ -211,10 +211,11 @@ FIESTA's `configurations/karar/data_models/1.0.json` now follows earthref/KArAr
   (2.58e-3 and 7.2). Nick plans to re-upload the datasets with converted values; the
   FIESTA source sync then brings them over. Until then FIESTA shows per-hour values
   under a per-year unit.
-- [ ] **After the PR deploys to dev**: `fiesta stamp-ids --apply` + `fiesta drain-outbox`
-  for `karar`, so stored files' `decay_con_40k_citation` becomes
-  `decay_con_40k_tot_citation` (a choice: the single old citation is filed under the
-  total decay constant; say if it belongs elsewhere).
+- [x] **Dev backfill** — done 2026-12-30 after PR 331 deployed: `fiesta stamp-ids --apply`
+  re-saved the 15 KArAr files holding `decay_con_40k_citation` as
+  `decay_con_40k_tot_citation` and `fiesta drain-outbox` reindexed them (a choice: the
+  single old citation is filed under the total decay constant; say if it belongs
+  elsewhere).
 
 ## 2026-12-29 — KArAr `percent_40ar_radiogenic` / `percent_39ar_k` (renamed within 1.0)
 
