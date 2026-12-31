@@ -280,11 +280,15 @@ it could not log in as a real user.
 - [x] **Upload one file with a contribution row through `api.earthref.org`.** Done
       2026-12-30 by Rupert (contribution 21032): reference, lab names, author and
       description persisted and show in the private workspace on the MagIC site.
-- [ ] **Decide: fix the old API's public reads.** `GET /v1/MagIC/data?id=<id>`
-      returns any contribution, private or published, without a login or private
-      key (the published filter in `esGetContribution`, `src/v1/libs/es.ts`, is
-      commented out). Found 2026-12-30; `/v1/MagIC/download` not yet checked.
-      FIESTA's own `/v1` already requires the key.
+- [x] **Old API's public reads.** `GET /v1/MagIC/data?id=<id>` returned any
+      contribution, private or published, without a login or private key. Fixed
+      2026-12-30 (FIESTA-API PR 26, deployed): only a published contribution, or
+      one whose private key matches, is returned. Checked live: private IDs and a
+      wrong key return 204, a published ID 200. `/search` and `/download` already
+      filtered on published.
+- [ ] **Check for earlier reads of private data through that endpoint**, if the
+      API's access logs (ECS/CloudWatch) go back far enough: requests to
+      `/v1/MagIC/data?id=` for IDs that were private at the time.
 - [ ] Left open in the old API: two simultaneous `POST /v1/MagIC/private` calls can
       get the same ID (upload one at a time), and a file that does not parse still
       returns 202.
