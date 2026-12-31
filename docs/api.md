@@ -12,7 +12,9 @@ one-node deployment (used by the tests).
 resolved per request by `NodeDep`; an unknown repository is a 404. Every
 node-scoped router is mounted once and serves all enabled nodes.
 
-Interactive docs live at `/v2/docs`; the schema at `/v2/openapi.json`.
+Interactive docs live at `/v2/docs` (a Scalar page, `fiesta/apps/v2_docs.html`, as `/v1/docs` is
+for the legacy contract); the schema at `/v2/openapi.json`. The sidebar order and the
+tag descriptions are `TAGS` in `fiesta/apps/api.py`.
 
 ## API versions
 

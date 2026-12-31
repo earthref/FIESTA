@@ -176,7 +176,14 @@ async def test_v1_lives_outside_the_v2_schema(app, client):
         assert page.status_code == 200 and "/v1/openapi.yaml" in page.text, path
     root = await client.get("/")
     assert root.status_code in (302, 307) and root.headers["location"] == "/v1"
-    assert (await client.get("/v2/docs")).status_code == 200
+    # /v2 has the same Scalar renderer over its generated schema.
+    v2 = await client.get("/v2/docs")
+    assert v2.status_code == 200 and 'data-url="openapi.json"' in v2.text
+    assert "@scalar/api-reference" in v2.text and "/v2/docs" not in app.openapi()["paths"]
+    assert (
+        app.openapi()["tags"][0]["name"] == "health"
+        and "/v1/docs" in app.openapi()["info"]["description"]
+    )
 
 
 async def test_unknown_v1_paths_and_methods_use_the_koa_error_body(client):

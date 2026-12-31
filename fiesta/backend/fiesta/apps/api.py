@@ -8,10 +8,12 @@ NodeDep dependencies resolve the node from that path segment, so every
 node-scoped router below is mounted once for all nodes."""
 
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse
 from sqlalchemy import text
 
 from fiesta.apps.deps import NodeDep, SessionDep
@@ -64,16 +66,68 @@ def _require_plugin(name: str):
     return check
 
 
+# The Scalar page over /v2/openapi.json, the same renderer as the legacy
+# /v1/docs; its `data-url="openapi.json"` resolves beside it, under any proxy prefix.
+DOCS_HTML = Path(__file__).with_name("v2_docs.html")
+DESCRIPTION = """\
+One API for every EarthRef.org data repository (node): each node's routes are
+under `/v2/{repository}/...`, where `{repository}` is a node key or slug in any
+case (`MagIC`, `magic`). `GET /v2/health-check` lists the nodes served here.
+
+Public reads need no credentials. Private routes take a Bearer token (from the
+`/v2/auth` sign-in routes) or HTTP Basic with an EarthRef email or handle.
+
+The legacy api.earthref.org contract is still served under `/v1` and is
+documented separately at [`/v1/docs`](../v1/docs).
+"""
+# Sidebar order and one line each; plugin tags (`plugin:<name>`) follow, undescribed.
+TAGS = [
+    {"name": "health", "description": "Whether the database, search and storage answer."},
+    {"name": "auth", "description": "Sign-in (emailed link, OAuth, password) and the account."},
+    {"name": "config", "description": "A node's identity, data models and vocabularies."},
+    {"name": "search", "description": "Search, contribution retrieval and downloads."},
+    {"name": "searches", "description": "Saved searches."},
+    {
+        "name": "private",
+        "description": "The signed-in contributor's workspace: drafts, uploads, "
+        "revisions, attachments, publication, assistance requests and import templates.",
+    },
+    {
+        "name": "import",
+        "description": "Files a node's plugins convert to its text format on upload.",
+    },
+    {
+        "name": "upgrade",
+        "description": "Upgrading contribution text from an older data-model version.",
+    },
+    {
+        "name": "workspaces",
+        "description": "Shared workspaces: owners control membership, editors save, viewers read.",
+    },
+    {
+        "name": "portal",
+        "description": "Cross-node views for the EarthRef portal: people, references, counts.",
+    },
+    {"name": "contact", "description": 'The "Email Us" form, sent to the EarthRef webmaster.'},
+    {"name": "basemap", "description": "Cached basemap data for the maps and result thumbnails."},
+    {"name": "source", "description": "Data-source sync, for node admins."},
+    {"name": "admin", "description": "Node and deployment administration."},
+]
+
+
 def create_app() -> FastAPI:
     deployment = get_deployment()
     settings = get_settings()
     app = FastAPI(
         title=deployment.title,
         version="1.0.0",
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
         license_info={"name": "MIT License", "url": "https://opensource.org/licenses/MIT"},
         lifespan=lifespan,
         root_path=settings.fastapi_root_path,
-        docs_url="/v2/docs",
+        docs_url=None,  # Scalar, below, in place of Swagger UI
+        redoc_url=None,
         openapi_url="/v2/openapi.json",
     )
     app.add_middleware(
@@ -98,6 +152,10 @@ def create_app() -> FastAPI:
         # within node_config.REFRESH_SECONDS.
         await node_config.maybe_refresh()
         return await call_next(request)
+
+    @app.get("/v2/docs", include_in_schema=False)
+    async def docs() -> HTMLResponse:
+        return HTMLResponse(DOCS_HTML.read_text())
 
     @app.get("/v2/health-check", tags=["health"])
     async def health_check(session: SessionDep) -> dict:
