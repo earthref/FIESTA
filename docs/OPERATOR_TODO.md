@@ -240,8 +240,23 @@ it could not log in as a real user.
       actions wait for FIESTA; `settings.admins` stays unset, so on the live Meteor
       sites nobody can deactivate a contribution or edit another contributor's
       private one (a development server still can).
-- [ ] **Nick's FIESTA-API patches** (protect published contributions, bulk upload,
-      safe contribution IDs) are not applied; review them separately.
+- [x] **Nick's FIESTA-API patches** (protect published contributions, bulk upload,
+      safe contribution IDs). Decided 2026-12-30: not applied. FIESTA-API PR 25
+      (deployed 2026-12-30) keeps the uploaded contribution row (reference,
+      lab_names, author, description) on `PUT`/`PATCH /v1/MagIC/private`, sends an
+      upload to a published contribution into a new private one, and refuses to
+      delete a published contribution. No bulk endpoint: a client uploads one
+      contribution at a time.
+- [ ] **Upload one file with a contribution row through `api.earthref.org`**
+      (`POST /v1/MagIC/private`, then `PUT /v1/MagIC/private?id=<id> -F file=@<file>`)
+      and check the reference, lab names and description show in the private
+      workspace on the MagIC site. PR 25 was tested against a stand-in for the
+      index only; the live index mapping is strict, so a 500 here means it refused
+      a field. The reference still has to be confirmed on the site before
+      activation (the API does not look up its metadata).
+- [ ] Left open in the old API: two simultaneous `POST /v1/MagIC/private` calls can
+      get the same ID (upload one at a time), and a file that does not parse still
+      returns 202.
 - [ ] Known gaps left open: PmagPy plot images of a private contribution are still
       readable by contribution ID, and KArAr's `esGetMeasurementsForExperiment`
       reads by experiment name without a contribution check.
