@@ -195,17 +195,19 @@ FIESTA's `configurations/karar/data_models/1.0.json` now follows earthref/KArAr
 `1.0.js` at `e5e34f0`. Found against the live Meteor index (`karar` → `karar-11`,
 `dynamic: strict`), read-only, 2026-12-30:
 
-- [ ] **Meteor: map the three new citation columns.** `decay_con_40k_tot_citation`,
-  `decay_con_40k_beta_citation` and `decay_con_40k_elect_citation` are in the deployed
-  model but not in the mapping (`summary.specimens` and `summary._all`; the other text
-  columns are `{"type": "text", "fields": {"raw": {"type": "keyword"}}}`). Indexing a
-  file that fills one is refused until they are added (additive `PUT _mapping`).
-- [ ] **Meteor: `specimens.grain_size_large` changed from String to Number**, but the
-  index maps it as text and 18 of the 30 contributions hold it as a list of strings.
-  Meteor summarizes a Number as `{n, range, vals}`, which a text field refuses, so a
-  re-upload that fills the column will fail to index. A field's type cannot change in
-  place: either the model keeps String for now, or the index is rebuilt (`karar-12`).
-  Decide with Nick before he re-uploads the 15 datasets.
+- [x] **Meteor: map the three new citation columns** — done 2026-12-31 (Claude, on the
+  user's go-ahead): `decay_con_40k_tot_citation`, `_beta_citation` and `_elect_citation`
+  added under `summary.specimens` and `summary._all` as text with a `raw` keyword.
+- [x] **Meteor: `specimens.grain_size_large` as a Number** — done 2026-12-31: the index was
+  rebuilt as `karar-12` (`karar-11`'s settings and strict mapping, with
+  `grain_size_large` mapped `{n, range, vals}` like the other Numbers) and all 13,539
+  documents copied, 4,261 with their list of strings turned into that shape (`n` is the
+  number of distinct values, not of rows; a re-upload recomputes it). Every document was
+  compared, then the `karar` alias moved from `karar-11` to `karar-12`.
+- [ ] **Delete `karar-11`** once the live site has been used on `karar-12` for a while;
+  until then it is the way back (`karar` alias → `karar-11`). Nothing writes to it.
+- [ ] **Look at the live KArAr site after the alias move**: search, a specimen's grain
+  size filter, and one upload. Checked against the index only, not in a browser.
 - [ ] **Per-hour decay constants.** Existing contributions give `decay_con_39ar`
   (2.94e-7) and `decay_con_37ar` (8.2e-4) per hour; the model now says `1/a`
   (2.58e-3 and 7.2). Nick plans to re-upload the datasets with converted values; the
