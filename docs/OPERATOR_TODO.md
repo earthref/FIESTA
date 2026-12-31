@@ -189,6 +189,33 @@ Last updated: 2026-12-29
       missing from the legacy index (9595, 8065, 8011, 7551 here) were imported unlinked
       by design.
 
+## 2026-12-30 — KArAr model update (N. Jarboe's 2026-12-30 Meteor model)
+
+FIESTA's `configurations/karar/data_models/1.0.json` now follows earthref/KArAr
+`1.0.js` at `e5e34f0`. Found against the live Meteor index (`karar` → `karar-11`,
+`dynamic: strict`), read-only, 2026-12-30:
+
+- [ ] **Meteor: map the three new citation columns.** `decay_con_40k_tot_citation`,
+  `decay_con_40k_beta_citation` and `decay_con_40k_elect_citation` are in the deployed
+  model but not in the mapping (`summary.specimens` and `summary._all`; the other text
+  columns are `{"type": "text", "fields": {"raw": {"type": "keyword"}}}`). Indexing a
+  file that fills one is refused until they are added (additive `PUT _mapping`).
+- [ ] **Meteor: `specimens.grain_size_large` changed from String to Number**, but the
+  index maps it as text and 18 of the 30 contributions hold it as a list of strings.
+  Meteor summarizes a Number as `{n, range, vals}`, which a text field refuses, so a
+  re-upload that fills the column will fail to index. A field's type cannot change in
+  place: either the model keeps String for now, or the index is rebuilt (`karar-12`).
+  Decide with Nick before he re-uploads the 15 datasets.
+- [ ] **Per-hour decay constants.** Existing contributions give `decay_con_39ar`
+  (2.94e-7) and `decay_con_37ar` (8.2e-4) per hour; the model now says `1/a`
+  (2.58e-3 and 7.2). Nick plans to re-upload the datasets with converted values; the
+  FIESTA source sync then brings them over. Until then FIESTA shows per-hour values
+  under a per-year unit.
+- [ ] **After the PR deploys to dev**: `fiesta stamp-ids --apply` + `fiesta drain-outbox`
+  for `karar`, so stored files' `decay_con_40k_citation` becomes
+  `decay_con_40k_tot_citation` (a choice: the single old citation is filed under the
+  total decay constant; say if it belongs elsewhere).
+
 ## 2026-12-29 — KArAr `percent_40ar_radiogenic` / `percent_39ar_k` (renamed within 1.0)
 
 - [x] **Bring the stored KArAr files over on dev** — done 2026-12-29: `fiesta stamp-ids
