@@ -235,14 +235,15 @@ class DepthPlotPlugin(FiestaPlugin):
     def build_router(self) -> APIRouter:
         router = APIRouter()
 
-        @router.get("/contributions/{contribution_id}/measurements")
+        @router.get("/contributions/{contribution_id}/measurements", summary="Measurements By Core")
         async def get_measurements(
             session: SessionDep,
             node: NodeDep,
             contribution_id: int,
             private_key: str | None = None,
         ) -> dict:
-            """Flattened measurement rows for depth plotting, grouped by core."""
+            """A contribution's measurement rows flattened for plotting against depth, grouped by
+            core."""
             options = self.options(node)
             assert isinstance(options, DepthPlotOptions)
             _, parsed = await load_visible_parsed(session, node, contribution_id, private_key)

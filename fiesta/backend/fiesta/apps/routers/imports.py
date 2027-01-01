@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from fiesta.apps.deps import CurrentUser, NodeDep, SessionDep
 from fiesta.db.models import ImportTemplate
 
-router = APIRouter(prefix="/private/import-templates", tags=["private"])
+router = APIRouter(prefix="/private/import-templates", tags=["Import Templates"])
 
 
 class ImportSettings(BaseModel):
@@ -59,7 +59,7 @@ async def _commit(session) -> None:
         raise HTTPException(409, "you already have an import template with that name") from None
 
 
-@router.get("")
+@router.get("", summary="List Import Templates")
 async def list_templates(session: SessionDep, node: NodeDep, user: CurrentUser) -> list[dict]:
     """The caller's saved import templates for this node, by name. A template is the settings of
     one import (how a file's columns map to the data model), kept for the next file of the same
@@ -72,11 +72,12 @@ async def list_templates(session: SessionDep, node: NodeDep, user: CurrentUser) 
     return [_out(t) for t in rows.scalars()]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, summary="Create Import Template")
 async def create_template(
     payload: TemplateIn, session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> dict:
-    """Save the settings of an import as a named template."""
+    """Save the settings of an import as a named template, to reuse for the next file with the same
+    layout."""
     t = ImportTemplate(
         user_id=user.id,
         node=node.node.slug,
@@ -88,11 +89,11 @@ async def create_template(
     return _out(t)
 
 
-@router.put("/{template_id}")
+@router.put("/{template_id}", summary="Update Import Template")
 async def update_template(
     template_id: int, payload: TemplatePatch, session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> dict:
-    """Save new settings into a template, rename it, or both."""
+    """Save new settings into a template, rename it, or both. 404 for another user's."""
     t = await _own(session, node, user, template_id)
     if payload.name is not None:
         t.name = payload.name.strip()
@@ -102,7 +103,7 @@ async def update_template(
     return _out(t)
 
 
-@router.delete("/{template_id}", status_code=204)
+@router.delete("/{template_id}", status_code=204, summary="Delete Import Template")
 async def delete_template(
     template_id: int, session: SessionDep, node: NodeDep, user: CurrentUser
 ) -> None:

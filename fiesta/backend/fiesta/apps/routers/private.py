@@ -37,7 +37,7 @@ from fiesta.services.revisions import (
 # In data-source mode a node's contributions are read here but made at the source.
 router = APIRouter(
     prefix="/private/contributions",
-    tags=["private"],
+    tags=["Private Workspace"],
     dependencies=[Depends(require_public_contributions)],
 )
 
@@ -167,7 +167,9 @@ async def upload_file(
     return await workspace_out(session, contribution, user)
 
 
-@router.post("/{contribution_id}/import", response_model=ContributionOut)
+@router.post(
+    "/{contribution_id}/import", response_model=ContributionOut, summary="Import Converted Files"
+)
 async def import_tables(
     session: SessionDep,
     node: NodeDep,
@@ -217,7 +219,7 @@ async def import_tables(
     return await workspace_out(session, contribution, user)
 
 
-@router.post("/{contribution_id}/validate", response_model=JobOut)
+@router.post("/{contribution_id}/validate", response_model=JobOut, summary="Validate Contribution")
 async def validate(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> JobOut:
@@ -396,7 +398,9 @@ async def set_fields(
     return await workspace_out(session, contribution, user)
 
 
-@router.post("/{contribution_id}/activate", response_model=ContributionOut)
+@router.post(
+    "/{contribution_id}/activate", response_model=ContributionOut, summary="Publish Contribution"
+)
 async def activate(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> ContributionOut:
@@ -465,7 +469,9 @@ async def activate(
     return await workspace_out(session, contribution, user)
 
 
-@router.post("/{contribution_id}/deactivate", response_model=ContributionOut)
+@router.post(
+    "/{contribution_id}/deactivate", response_model=ContributionOut, summary="Withdraw Contribution"
+)
 async def deactivate(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> ContributionOut:
@@ -482,7 +488,7 @@ async def deactivate(
     return await workspace_out(session, contribution, user)
 
 
-@router.delete("/{contribution_id}", status_code=204)
+@router.delete("/{contribution_id}", status_code=204, summary="Delete Contribution")
 async def delete(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> None:
@@ -493,7 +499,7 @@ async def delete(
     await svc.delete_contribution(session, node, contribution, actor_id=user.id)
 
 
-@router.get("/{contribution_id}/download")
+@router.get("/{contribution_id}/download", summary="Download File")
 async def download(
     session: SessionDep,
     node: NodeDep,
@@ -503,10 +509,10 @@ async def download(
     compress: downloads.Compression | None = None,
     original: bool = False,
 ) -> Response:
-    """The contribution's current file (or a revision's), for whoever may open
-    it in the workspace: its contributor, a shared workspace's member, a node
-    admin. Prepared like the public download (fiesta.domain.download), or as
-    stored with `original`; `compress` gzips or zips it."""
+    """The contribution's current file, or a revision's with `revision_id`, for whoever may open it
+    in the workspace: its contributor, a member of its shared workspace, or a node admin.
+    Prepared like the public download, or as stored with `original`; `compress` gzips or zips
+    it. 404 before the first upload."""
     c = await _own_contribution(session, node, user, contribution_id, write=False)
     if not c.head_revision:
         raise HTTPException(404, "this contribution has no file")
@@ -521,7 +527,11 @@ class ReassignIn(BaseModel):
     user: str
 
 
-@router.put("/{contribution_id}/contributor", response_model=ContributionOut)
+@router.put(
+    "/{contribution_id}/contributor",
+    response_model=ContributionOut,
+    summary="Reassign Contribution",
+)
 async def reassign(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, payload: ReassignIn
 ) -> ContributionOut:
@@ -554,7 +564,7 @@ class RestoreIn(BaseModel):
     request_key: str
 
 
-@router.get("/{contribution_id}/revisions")
+@router.get("/{contribution_id}/revisions", summary="List Revisions")
 async def history(session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int):
     """The contribution's revisions: for each its parent, who saved it, the operation, when, and
     its files."""
@@ -579,7 +589,7 @@ async def history(session: SessionDep, node: NodeDep, user: CurrentUser, contrib
     ]
 
 
-@router.get("/{contribution_id}/content")
+@router.get("/{contribution_id}/content", summary="Get File Text")
 async def content(
     session: SessionDep,
     node: NodeDep,
@@ -597,7 +607,7 @@ async def content(
     return {"revision_id": revision_id or c.head_revision, "text": data.decode("utf-8")}
 
 
-@router.put("/{contribution_id}/content", response_model=ContributionOut)
+@router.put("/{contribution_id}/content", response_model=ContributionOut, summary="Save File Text")
 async def edit(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, payload: EditIn
 ):
@@ -621,7 +631,11 @@ async def edit(
     return await workspace_out(session, c, user)
 
 
-@router.post("/{contribution_id}/revisions/{revision_id}/restore", response_model=ContributionOut)
+@router.post(
+    "/{contribution_id}/revisions/{revision_id}/restore",
+    response_model=ContributionOut,
+    summary="Restore Revision",
+)
 async def restore(
     session: SessionDep,
     node: NodeDep,
@@ -657,7 +671,7 @@ async def _attachment_cards(session, node, c) -> list[dict]:
     return att.cards(snapshot, text)
 
 
-@router.get("/{contribution_id}/attachments")
+@router.get("/{contribution_id}/attachments", summary="List Attachments")
 async def attachments(session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int):
     """The files kept beside the canonical text: where each came from, the rows
     of each table it brought in (an upload-tool original) or that name it, and
@@ -698,7 +712,7 @@ async def attachment_thumbnail(
     )
 
 
-@router.get("/{contribution_id}/attachments/{name}")
+@router.get("/{contribution_id}/attachments/{name}", summary="Download Attachment")
 async def attachment_download(
     session: SessionDep,
     node: NodeDep,
@@ -715,7 +729,11 @@ async def attachment_download(
     )
 
 
-@router.put("/{contribution_id}/attachments/{name}", response_model=ContributionOut)
+@router.put(
+    "/{contribution_id}/attachments/{name}",
+    response_model=ContributionOut,
+    summary="Upload Attachment",
+)
 async def attachment_upload(
     session: SessionDep,
     node: NodeDep,
@@ -750,7 +768,11 @@ async def attachment_upload(
     return await workspace_out(session, c, user)
 
 
-@router.delete("/{contribution_id}/attachments/{name}", response_model=ContributionOut)
+@router.delete(
+    "/{contribution_id}/attachments/{name}",
+    response_model=ContributionOut,
+    summary="Remove Attachment",
+)
 async def attachment_remove(
     session: SessionDep,
     node: NodeDep,
@@ -781,12 +803,18 @@ async def attachment_remove(
     return await workspace_out(session, c, user)
 
 
-@router.post("/{contribution_id}/versions", response_model=ContributionOut, status_code=201)
+@router.post(
+    "/{contribution_id}/versions",
+    response_model=ContributionOut,
+    status_code=201,
+    summary="Start New Version",
+)
 async def new_version(session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int):
-    """A private draft of the next version, owned by the caller. Anyone signed
-    in may prepare one of a published contribution; who may publish it is
-    `may_publish`'s rule. Those who may save the original may also start one
-    from a withdrawn version, and their draft joins its shared workspace."""
+    """Start a private draft of the next version of a published contribution, owned by the caller
+    (201). Anyone signed in may prepare one from the latest version; who may publish it is
+    described under Publish Contribution. Those who may save the original may also start from a
+    withdrawn version, and their draft joins its shared workspace. 409 when a later version
+    already exists."""
     original = await session.get(Contribution, contribution_id)
     if original is None or original.deleted_at is not None or original.node != node.node.slug:
         raise HTTPException(404, f"contribution {contribution_id} not found")
@@ -829,7 +857,9 @@ async def new_version(session: SessionDep, node: NodeDep, user: CurrentUser, con
     return await workspace_out(session, c, user)
 
 
-@router.get("/{contribution_id}/revisions/{revision_id}/validation")
+@router.get(
+    "/{contribution_id}/revisions/{revision_id}/validation", summary="Get Revision Validation"
+)
 async def historical_validation(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, revision_id: str
 ):

@@ -13,7 +13,7 @@ from fiesta.services.access import workspace_owner
 # In data-source mode a node is read-only: workspaces are read, never changed.
 router = APIRouter(
     prefix="/workspaces",
-    tags=["workspaces"],
+    tags=["Shared Workspaces"],
     dependencies=[Depends(require_public_contributions)],
 )
 
@@ -62,7 +62,7 @@ async def create_workspace(
     return {"id": w.id, "name": w.name}
 
 
-@router.put("/{workspace_id}/members")
+@router.put("/{workspace_id}/members", summary="Add Or Update Member")
 async def member_put(
     workspace_id: int, payload: MemberIn, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
@@ -93,7 +93,7 @@ async def member_put(
     return {"role": member.role}
 
 
-@router.delete("/{workspace_id}/members/{user_id}", status_code=204)
+@router.delete("/{workspace_id}/members/{user_id}", status_code=204, summary="Remove Member")
 async def member_delete(
     workspace_id: int, user_id: int, session: SessionDep, user: CurrentUser, node: NodeDep
 ):
@@ -112,7 +112,9 @@ async def member_delete(
     await session.commit()
 
 
-@router.put("/{workspace_id}/contributions/{contribution_id}")
+@router.put(
+    "/{workspace_id}/contributions/{contribution_id}", summary="Add Contribution To Workspace"
+)
 async def assign(
     workspace_id: int, contribution_id: int, session: SessionDep, user: CurrentUser, node: NodeDep
 ):

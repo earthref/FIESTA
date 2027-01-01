@@ -217,9 +217,10 @@ class EarthSectionPlugin(FiestaPlugin):
     def build_router(self) -> APIRouter:
         router = APIRouter()
 
-        @router.get("")
+        @router.get("", summary="Hierarchy Tree")
         async def hierarchy(node: NodeDep) -> dict:
-            """The tree: {separator, tree: [{name, ids?, children?}]}."""
+            """The hierarchy the Earth cross-section filter draws, as a tree: `{separator, tree:
+            [{name, ids?, children?}]}`."""
             tree, _, _ = load_hierarchy(node, self._options(node))
             return {"separator": SEPARATOR, "tree": tree}
 

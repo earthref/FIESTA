@@ -143,9 +143,10 @@ class MethodCodesPlugin(FiestaPlugin):
     def build_router(self) -> APIRouter:
         router = APIRouter()
 
-        @router.get("")
+        @router.get("", summary="Codes By Group")
         async def method_codes(node: NodeDep) -> dict:
-            """The codes by group: {<group>: {label, codes: [{code, definition, ...}]}}."""
+            """The node's method codes by group: `{<group>: {label, codes: [{code, definition,
+            ...}]}}`."""
             codes = load_codes(node, self._options(node))
             if codes is None:
                 raise HTTPException(404, "this node has no method codes")

@@ -25,7 +25,7 @@ from fiesta.services.legacy_inventory import ensure_owners
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/source", tags=["source"])
+router = APIRouter(prefix="/source", tags=["Data Source"])
 
 # The `record` and `owner` form fields; files are spooled to disk regardless.
 _MAX_FIELD_BYTES = 8 * 1024 * 1024
@@ -71,7 +71,7 @@ async def _schedule_state(name: str) -> dict | None:
     }
 
 
-@router.get("")
+@router.get("", summary="Get Data Source")
 async def get_source(session: SessionDep, node: NodeDep, user: CurrentUser) -> dict:
     """The node's data source as the admin page shows it: the mode, whether the
     checkout has its sync script, its schedule (`legacy.sync`), the scheduler's
@@ -134,7 +134,7 @@ class RunReport(BaseModel):
     summary: dict[str, Any] = {}
 
 
-@router.post("/runs", status_code=201)
+@router.post("/runs", status_code=201, summary="Report Sync Run")
 async def report_run(
     session: SessionDep, node: NodeDep, user: CurrentUser, report: RunReport
 ) -> dict:
@@ -152,7 +152,7 @@ async def report_run(
     return {"ok": True}
 
 
-@router.post("/run", status_code=202)
+@router.post("/run", status_code=202, summary="Run Sync Now")
 async def run_now(node: NodeDep, user: CurrentUser) -> dict:
     """Queue the node's source schedule on the ops worker now (it runs under the
     schedule's lock and reports like a scheduled run)."""
@@ -182,7 +182,7 @@ async def run_now(node: NodeDep, user: CurrentUser) -> dict:
     return {"job_id": job_id, "schedule": name}
 
 
-@router.put("/records/{contribution_id}")
+@router.put("/records/{contribution_id}", summary="Apply Source Record")
 async def put_record(
     request: Request, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> dict:

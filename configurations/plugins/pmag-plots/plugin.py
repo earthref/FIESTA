@@ -1048,9 +1048,7 @@ def _counts(demag: int, eqarea: int, arai: int, hyst: int) -> dict[str, int]:
 KINDS: tuple[Kind, ...] = ("demag", "eqarea", "arai", "hyst")
 
 
-def compute_kind(
-    parsed: ParsedContribution, hierarchy: _Hierarchy, kind: Kind | LazyKind
-) -> dict:
+def compute_kind(parsed: ParsedContribution, hierarchy: _Hierarchy, kind: Kind | LazyKind) -> dict:
     """One kind of plot data, as GET /contributions/{id}/{kind} serves it."""
     if kind == "hystfit":
         return {"loops": hysteresis_fits(parsed)}
@@ -1410,7 +1408,7 @@ class PmagPlotsPlugin(FiestaPlugin):
     def build_router(self) -> APIRouter:
         router = APIRouter()
 
-        @router.get("/thumbnails/{contribution_id}")
+        @router.get("/thumbnails/{contribution_id}", summary="Plot Thumbnails")
         async def get_thumbnails(
             session: SessionDep,
             node: NodeDep,
@@ -1448,7 +1446,7 @@ class PmagPlotsPlugin(FiestaPlugin):
             _RECORDS.move_to_end((key, table, name))
             return Response(body, media_type="application/json")
 
-        @router.get("/contributions/{contribution_id}/{kind}")
+        @router.get("/contributions/{contribution_id}/{kind}", summary="Plot Data")
         async def get_plots(
             request: Request,
             session: SessionDep,

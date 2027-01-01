@@ -40,7 +40,7 @@ from fiesta.services import sign_in
 from fiesta.settings import get_settings
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 def http_client() -> httpx.AsyncClient:
@@ -75,7 +75,7 @@ async def me_out(session, user: User) -> UserOut:
     return UserOut.from_db(user, sign_ins=await sign_in.identities(session, user.id))
 
 
-@router.get("/providers", response_model=ProvidersOut)
+@router.get("/providers", response_model=ProvidersOut, summary="List Sign-In Providers")
 async def providers() -> ProvidersOut:
     """The external sign-ins this deployment offers (an emailed link always works)."""
     return ProvidersOut(
@@ -83,10 +83,11 @@ async def providers() -> ProvidersOut:
     )
 
 
-@router.post("/email-link", status_code=202)
+@router.post("/email-link", status_code=202, summary="Send Sign-In Link")
 async def email_link(payload: EmailLinkIn, session: SessionDep) -> dict:
-    """Email a one-time sign-in link back to RETURN_TO. Signs up an address
-    without an account. The answer never says whether an account exists."""
+    """Email a one-time sign-in link that returns to the page given in `return_to`. An address
+    without an account is signed up when its link is used. The answer is the same whether or not
+    an account exists."""
     return_to = checked_return(payload.return_to)
     email = str(payload.email).strip().lower()
     minutes = get_settings().sign_in_link_minutes
@@ -116,10 +117,11 @@ async def _send(to: str, subject: str, body: str) -> None:
         raise HTTPException(503, "the email could not be sent; please try again later") from error
 
 
-@router.post("/email-link/verify", response_model=TokenOut)
+@router.post("/email-link/verify", response_model=TokenOut, summary="Verify Sign-In Link")
 async def verify_email_link(payload: SecretIn, session: SessionDep) -> TokenOut:
-    """Sign in with an emailed link's secret, creating the account on first use,
-    and mark the address verified (an email change takes effect here)."""
+    """Sign in with the secret from an emailed link and receive an access token. The account is
+    created on first use and its address marked verified; a pending email change takes effect
+    here. 400 when the link has expired or was already used."""
     token = await sign_in.consume_token(session, payload.token, ("email", "email_change"))
     if token is None or not token.email:
         raise HTTPException(400, "this sign-in link has expired or was already used")
@@ -143,15 +145,16 @@ async def verify_email_link(payload: SecretIn, session: SessionDep) -> TokenOut:
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.post("/oauth/{provider_id}/start")
+@router.post("/oauth/{provider_id}/start", summary="Start Provider Sign-In")
 async def oauth_start(
     provider_id: str,
     payload: OAuthStartIn,
     request: Request,
     user: OptionalUser,
 ) -> dict:
-    """The provider URL to send the browser to. With `link`, the signed-in
-    user connects this provider to their account instead of signing in."""
+    """The provider URL to send the browser to, to sign in with an external provider. With `link`,
+    a signed-in user connects the provider to their account instead (401 without a login). 404
+    for a provider that is not configured."""
     try:
         provider = sign_in.get_provider(provider_id)
     except sign_in.SignInError as error:
@@ -219,11 +222,12 @@ async def oauth_callback(
     return back(fiesta_login=handoff)
 
 
-@router.post("/exchange", response_model=TokenOut)
+@router.post("/exchange", response_model=TokenOut, summary="Finish Provider Sign-In")
 async def exchange(payload: ExchangeIn, session: SessionDep) -> TokenOut:
-    """Finish an external sign-in: the callback's hand-off code and the nonce
-    the starting tab kept. Links or creates the account (fiesta.services.sign_in
-    .resolve_user) and answers a token; 400 with the reason when it cannot."""
+    """Finish an external sign-in: exchange the callback's single-use hand-off code, with the nonce
+    given to the start call, for an access token. The account is linked or created here. 400
+    with the reason when it cannot be: an unverified email, an identity linked to another
+    account, or a wrong nonce."""
     token = await sign_in.consume_token(session, payload.token, ("oauth",))
     data = (token.payload or {}) if token else {}
     if not data or not secrets.compare_digest(str(data.get("nonce")), payload.nonce):
@@ -244,10 +248,10 @@ async def exchange(payload: ExchangeIn, session: SessionDep) -> TokenOut:
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.delete("/identities/{provider_id}", status_code=204)
+@router.delete("/identities/{provider_id}", status_code=204, summary="Disconnect Provider")
 async def disconnect(provider_id: str, user: CurrentUser, session: SessionDep) -> None:
-    """Stop signing in with PROVIDER (an emailed link to the account's address
-    always remains)."""
+    """Stop signing in with this provider. An emailed link to the account's address always
+    remains."""
     rows = await session.execute(
         select(UserIdentity).where(
             UserIdentity.user_id == user.id, UserIdentity.provider == provider_id
@@ -258,12 +262,13 @@ async def disconnect(provider_id: str, user: CurrentUser, session: SessionDep) -
     await session.commit()
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=TokenOut, summary="Password Login")
 async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
 ) -> TokenOut:
-    """A password sign-in for scripts and service accounts (data-source syncs,
-    the e2e script); people sign in with an emailed link or a provider."""
+    """Sign in with a password (an OAuth2 password form; `username` is the account's email or
+    handle) and receive a Bearer token. For scripts and service accounts: people sign in with an
+    emailed link or a provider."""
     username = form.username.strip().lower()
     result = await session.execute(
         select(User).where(
@@ -276,18 +281,18 @@ async def login(
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.get("/me", response_model=UserOut)
+@router.get("/me", response_model=UserOut, summary="Get Account")
 async def me(user: CurrentUser, session: SessionDep) -> UserOut:
     """The signed-in account: names, affiliation, handle, ORCID iD, whether the email is verified,
     which sign-in methods are connected, and what its publication profile still lacks."""
     return await me_out(session, user)
 
 
-@router.patch("/me", response_model=UserOut)
+@router.patch("/me", response_model=UserOut, summary="Update Account")
 async def update_me(payload: AccountPatchIn, user: CurrentUser, session: SessionDep) -> UserOut:
-    """Edit the signed-in user's own name, affiliation and handle. The email
-    changes through POST /email-change (verified first); the ORCID iD through
-    connecting ORCID (it is never typed in: an ORCID sign-in trusts it)."""
+    """Edit the signed-in account's names, affiliation and handle; an empty string or null clears a
+    field. The email changes through `/v2/auth/email-change`, and the ORCID iD only by
+    connecting ORCID. 409 for a handle another account has."""
     fields = payload.model_dump(exclude_unset=True)
     await ensure_unique_user_fields(session, None, fields.get("handle"), None, exclude=user.id)
     for field in ("first_name", "last_name", "affiliation"):
@@ -303,10 +308,11 @@ async def update_me(payload: AccountPatchIn, user: CurrentUser, session: Session
     return await me_out(session, user)
 
 
-@router.post("/email-change", status_code=202)
+@router.post("/email-change", status_code=202, summary="Request Email Change")
 async def email_change(payload: EmailChangeIn, user: CurrentUser, session: SessionDep) -> dict:
-    """Email a confirmation link to a new address; the account's email changes
-    (verified) when it is used, so nobody can claim an address they do not read."""
+    """Email a confirmation link to a new address. The account's email changes, and is marked
+    verified, when the link is used, so nobody can claim an address they do not read. 409 when
+    another account has the address; 429 after 5 links."""
     return_to = checked_return(payload.return_to)
     email = str(payload.email).strip().lower()
     if email == user.email.lower():
@@ -340,7 +346,7 @@ async def email_change(payload: EmailChangeIn, user: CurrentUser, session: Sessi
     return {"sent": True}
 
 
-@router.post("/password", status_code=204)
+@router.post("/password", status_code=204, summary="Set Password")
 async def change_password(payload: PasswordIn, user: CurrentUser, session: SessionDep) -> None:
     """Set a new password; the current one is required when the account has one."""
     if user.password_hash and not verify_password(
@@ -351,10 +357,10 @@ async def change_password(payload: PasswordIn, user: CurrentUser, session: Sessi
     await session.commit()
 
 
-@router.post("/local-login", response_model=TokenOut | None)
+@router.post("/local-login", response_model=TokenOut | None, summary="Local Developer Login")
 async def local_login(session: SessionDep) -> TokenOut | None:
-    """Sign in Local Developer only against local development infrastructure,
-    creating the seed manifest's accounts first on a stack not yet seeded."""
+    """Sign in as the Local Developer account, creating the seed accounts first on a stack that is
+    not yet seeded. Works only against local development infrastructure."""
     from fiesta.services.seed import ensure_local_accounts, require_local
 
     try:
@@ -367,7 +373,7 @@ async def local_login(session: SessionDep) -> TokenOut | None:
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.get("/settings")
+@router.get("/settings", summary="Get Settings")
 async def settings(user: CurrentUser):
     """The signed-in account's saved settings: a JSON object the web app keeps preferences in."""
     return user.settings

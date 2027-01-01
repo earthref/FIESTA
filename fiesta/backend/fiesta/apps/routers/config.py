@@ -5,7 +5,7 @@ from fiesta.apps.deps import NodeDep
 from fiesta.nodeconfig import get_deployment
 from fiesta.plugins import active_plugins
 
-router = APIRouter(prefix="/config", tags=["config"])
+router = APIRouter(prefix="/config", tags=["Configuration"])
 
 
 @router.get("")
@@ -30,8 +30,7 @@ async def get_config(node: NodeDep) -> dict:
 
 @router.get("/assets/{path:path}")
 async def get_asset(node: NodeDep, path: str) -> FileResponse:
-    """Static files a node's YAML refers to (news images, ...) from
-    configurations/<slug>/assets/."""
+    """A static file of the node, such as a news image, by its path under the node's assets."""
     file = node.asset_path(path)
     if file is None:
         raise HTTPException(404, f"no asset {path!r}")
@@ -40,8 +39,8 @@ async def get_asset(node: NodeDep, path: str) -> FileResponse:
 
 @router.get("/pages/{slug}")
 async def get_page(node: NodeDep, slug: str) -> dict:
-    """A content page (`pages:` in the node YAML): its HTML from
-    configurations/<node>/pages/<slug>.html. The SPA sanitizes it before rendering."""
+    """A content page of the node (About, Help, ...): `{slug, title, menu, icon, html}`. 404 for a
+    page the node does not list. Sanitize `html` before rendering it."""
     page = node.page(slug)
     if page is None:
         raise HTTPException(404, f"no page {slug!r}")
