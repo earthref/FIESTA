@@ -296,6 +296,42 @@ it could not log in as a real user.
       readable by contribution ID, and KArAr's `esGetMeasurementsForExperiment`
       reads by experiment name without a contribution check.
 
+### 2026-12-31 — second round (Nick's re-check)
+
+The public search methods passed the caller's query and index to OpenSearch and
+skipped their published-only filter for some argument shapes: logged out, a crafted
+`esPage` returned private contributions, private keys included (confirmed live on
+MagIC before the fix). Fixed and deployed to all four apps 2026-12-31: search guard,
+fixed zip file name, handles with contributions cannot be claimed (MagIC PR 657, CDR
+PR 3, KArAr PR 19, KDD PR 3); an activated contribution's data, reference and
+description are refused server-side (MagIC PR 658, CDR PR 4, KArAr PR 20, KDD PR 4).
+Claude verified live that the crafted searches are refused and public search works;
+it could not test anything that needs a login.
+
+- [ ] **Upload, validate and activate one contribution on the live MagIC site**, and
+      edit the name and lab names of a published one. PRs 658/4/20/4 put a
+      published-contribution check on the upload, summary, reference, description
+      and activate methods; a private contribution must still pass all of them.
+      Revert the merge commit on `main` if a contributor is blocked.
+- [ ] **Decide: rotate private keys.** Every private contribution's `_private_key`
+      was readable through the search methods until 2026-12-31, and a key opens the
+      contribution on the site, through `api.earthref.org` (`/v1/MagIC/data?key=`)
+      and, after the next sync, in FIESTA. Rotating means new share links for
+      contributors who have sent theirs to reviewers.
+- [ ] **Check the Meteor server logs for crafted searches** (`esPage`/`esScroll`
+      log their arguments): `queries` that is not a list, or a `terms` clause on
+      `_private_key` holding an object.
+- [ ] **Confirm who holds the `magic` account** (`er_users` id 6382). 5,957 MagIC
+      contributions are attributed to `@magic`; whoever logs in as it owns them.
+- [ ] **Decide: FIESTA follow-ups from the same audit** (nothing exposes private
+      data): `/v1` search passes raw `query_string` (hidden fields of published
+      documents can be probed, costly regex allowed, raw OpenSearch errors
+      returned); `/v2` free text and `range=` can probe `_private_key` of published
+      documents; the legacy sync reassigns a contribution when its legacy handle
+      resolves to a different account; handles are unique case-sensitively but
+      matched case-insensitively at login (a second `RMinnett` breaks handle logins
+      for `rminnett`).
+
 ## 2026-12-04 — CDR cruise on sections and measurements
 
 - [ ] **Rebuild the CDR search index on dev** once the "CDR cruise on sections and
