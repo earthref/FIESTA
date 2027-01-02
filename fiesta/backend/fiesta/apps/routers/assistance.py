@@ -24,7 +24,7 @@ from fiesta.services.access import can_access
 # Writes are refused in data-source mode, like every private workspace write.
 router = APIRouter(
     prefix="/private",
-    tags=["private"],
+    tags=["Assistance Requests"],
     dependencies=[Depends(require_public_contributions)],
 )
 
@@ -192,7 +192,11 @@ async def list_requests(
     return output
 
 
-@router.get("/contributions/{contribution_id}/requests", response_model=list[RequestOut])
+@router.get(
+    "/contributions/{contribution_id}/requests",
+    response_model=list[RequestOut],
+    summary="List Contribution Requests",
+)
 async def contribution_requests(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int
 ) -> list[RequestOut]:
@@ -214,8 +218,9 @@ async def contribution_requests(
 async def open_request(
     session: SessionDep, node: NodeDep, user: CurrentUser, contribution_id: int, payload: RequestIn
 ) -> RequestOut:
-    """Ask the node's admins for help with a contribution the caller may save
-    (one open request per contribution); the admins get an email."""
+    """Ask the node's admins for help with a contribution the caller may save, with a `reason`
+    (`approve`, `reassign`, `validation` or `other`) and a message. The admins are emailed. 409
+    when the contribution already has an open request."""
     contribution = await _visible_contribution(session, node, user, contribution_id, write=True)
     existing = (
         await session.execute(
@@ -266,7 +271,7 @@ async def open_request(
 async def withdraw_request(
     session: SessionDep, node: NodeDep, user: CurrentUser, request_id: int
 ) -> RequestOut:
-    """The requester (or the contribution's contributor) takes it back."""
+    """Take a request back. The requester or the contribution's contributor may."""
     request, contribution = await _visible_request(session, node, user, request_id)
     if user.id not in (request.requester_id, contribution.contributor_id):
         raise HTTPException(403, "only the requester can withdraw a request")
@@ -291,8 +296,7 @@ async def withdraw_request(
 async def resolve_request(
     session: SessionDep, node: NodeDep, user: CurrentUser, request_id: int, payload: ResolveIn
 ) -> RequestOut:
-    """A node admin closes the request with a note for the requester, who is
-    emailed."""
+    """Close a request with a note for the requester, who is emailed. Node admins only."""
     if not user.is_node_admin(node.node.slug):
         raise HTTPException(403, "only a node admin resolves a request")
     request, contribution = await _visible_request(session, node, user, request_id)

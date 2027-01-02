@@ -594,7 +594,7 @@ class FieldModelsPlugin(FiestaPlugin):
                 _fail(f"Unknown field model(s): {', '.join(missing)}.")
             return [models[n] for n in names]
 
-        @router.get("/catalog")
+        @router.get("/catalog", summary="Model Catalog")
         async def get_catalog(node: NodeDep) -> dict:
             """The installed models, grouped as GEOMAGIA lists them, with their
             interval, uncertainty, ensemble, citation and terms."""
@@ -632,10 +632,11 @@ class FieldModelsPlugin(FiestaPlugin):
                 },
             }
 
-        @router.post("/curves")
+        @router.post("/curves", summary="Model Curves")
         async def post_curves(node: NodeDep, request: CurveRequest) -> dict:
-            """Model curves (F, D, I, VADM and file uncertainties) at the
-            manual location or the search's site locations."""
+            """Predicted curves of the chosen models (intensity F, declination D, inclination I,
+            VADM, and the uncertainties the model files carry) at a given location or at the
+            site locations of a search."""
             options, catalog = await catalogue(node)
             if not catalog["models"]:
                 _fail("No field models are installed for this node.")
@@ -668,7 +669,7 @@ class FieldModelsPlugin(FiestaPlugin):
                 **extra,
             }
 
-        @router.post("/ensembles")
+        @router.post("/ensembles", summary="Ensemble Statistics")
         async def post_ensembles(node: NodeDep, request: CurveRequest) -> dict:
             """Ensemble standard deviations (and, with include_members, every
             member's curve) for the chosen models that have ensembles."""
@@ -717,9 +718,9 @@ class FieldModelsPlugin(FiestaPlugin):
                 "member_points": points,
             }
 
-        @router.get("/global")
+        @router.get("/global", summary="Global Grid")
         async def get_global(node: NodeDep, model: str, year: float) -> dict:
-            """The 37 x 72 global grid of one model at one year."""
+            """One model's predictions on a 37 x 72 global grid at one year."""
             options, catalog = await catalogue(node)
             entry = catalog["models"].get(model)
             if (

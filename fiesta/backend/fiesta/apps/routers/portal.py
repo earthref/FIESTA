@@ -29,7 +29,7 @@ from fiesta.db.session import get_sessionmaker
 from fiesta.nodeconfig import get_deployment
 from fiesta.services.references import details, normalize
 
-router = APIRouter(prefix="/portal", tags=["portal"])
+router = APIRouter(prefix="/portal", tags=["Portal"])
 
 TTL = 300.0
 # "Active": created or revised within this window (about six months).
@@ -186,7 +186,7 @@ def _page(
 Order = Literal["asc", "desc"]
 
 
-@router.get("/users")
+@router.get("/users", summary="List Contributors")
 async def list_users(
     q: str = "",
     sort: str = "total",
@@ -245,9 +245,9 @@ async def _stats() -> dict[str, dict[str, int]]:
         async with get_sessionmaker(node["slug"])() as session:
             contributions, contributors = (
                 await session.execute(
-                    select(
-                        func.count(), func.count(Contribution.contributor_id.distinct())
-                    ).where(*_public())
+                    select(func.count(), func.count(Contribution.contributor_id.distinct())).where(
+                        *_public()
+                    )
                 )
             ).one()
             active = await session.scalar(
@@ -265,7 +265,7 @@ async def _stats() -> dict[str, dict[str, int]]:
     return out
 
 
-@router.get("/stats")
+@router.get("/stats", summary="Node Statistics")
 async def node_stats() -> dict:
     """`{nodes: {slug: {contributions, contributors, active}}}`: public
     contributions, the distinct users who contributed them, and contributions
@@ -301,7 +301,7 @@ async def list_nodes() -> dict:
     }
 
 
-@router.get("/references/{doi:path}")
+@router.get("/references/{doi:path}", summary="Get Reference")
 async def reference_details(doi: str) -> dict:
     """A publication's cached metadata beyond a search doc's `_reference`:
     `{reference, abstract?, openalex?, citations_by_year?, topics?, keywords?,

@@ -69,7 +69,7 @@ from fiesta.services.history import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(tags=["search"])
+router = APIRouter(tags=["Search"])
 
 
 def _all_levels(node) -> list:
@@ -675,7 +675,12 @@ async def _location_points(
     return points[:MAX_MAP_POINTS], True
 
 
-@router.get("/search/{table}/points", response_model=MapPoints, response_model_exclude_none=True)
+@router.get(
+    "/search/{table}/points",
+    response_model=MapPoints,
+    response_model_exclude_none=True,
+    summary="Map Points",
+)
 async def search_points(
     request: Request,
     session: SessionDep,
@@ -885,7 +890,12 @@ async def _search_points(
 EXTENT_PRECISION = 4
 
 
-@router.get("/search/{table}/extent", response_model=MapExtent, response_model_exclude_none=True)
+@router.get(
+    "/search/{table}/extent",
+    response_model=MapExtent,
+    response_model_exclude_none=True,
+    summary="Map Extent",
+)
 async def search_extent(
     session: SessionDep,
     node: NodeDep,
@@ -1142,7 +1152,7 @@ def _get_path(source: dict, field: str) -> Any:
     return value if isinstance(value, (int, float, str)) else None
 
 
-@router.get("/search/{table}/values", response_model=SearchValues)
+@router.get("/search/{table}/values", response_model=SearchValues, summary="Field Values")
 async def search_values(
     session: SessionDep,
     node: NodeDep,
@@ -1218,7 +1228,7 @@ def auto_bins(values: int) -> int:
     return min(100, max(10, math.ceil(2 * max(values, 1) ** (1 / 3))))
 
 
-@router.get("/search/{table}/histogram", response_model=SearchHistogram)
+@router.get("/search/{table}/histogram", response_model=SearchHistogram, summary="Field Histogram")
 async def search_histogram(
     session: SessionDep,
     node: NodeDep,
@@ -1347,7 +1357,7 @@ async def search_histogram(
     )
 
 
-@router.get("/search/{table}/numbers", response_model=NumberColumns)
+@router.get("/search/{table}/numbers", response_model=NumberColumns, summary="Number Columns")
 async def search_numbers(
     session: SessionDep,
     node: NodeDep,
@@ -1399,7 +1409,7 @@ async def search_numbers(
     )
 
 
-@router.get("/search/{table}/has", response_model=HasColumns)
+@router.get("/search/{table}/has", response_model=HasColumns, summary="Data Availability Counts")
 async def search_has(
     session: SessionDep,
     node: NodeDep,
@@ -1500,7 +1510,7 @@ def _filter_count_clause(node, table: str, key: str) -> dict:
     }
 
 
-@router.get("/search/{table}/filters", response_model=FilterCounts)
+@router.get("/search/{table}/filters", response_model=FilterCounts, summary="Filter Counts")
 async def search_filter_counts(
     session: SessionDep,
     node: NodeDep,
@@ -1603,7 +1613,7 @@ async def get_contribution(
     return {**doc, "file": {"name": stored.name, "size": stored.size, "sha256": stored.sha256}}
 
 
-@router.get("/contributions/{contribution_id}/jsonld")
+@router.get("/contributions/{contribution_id}/jsonld", summary="Get Contribution JSON-LD")
 async def get_contribution_jsonld(
     request: Request,
     session: SessionDep,
@@ -1651,17 +1661,16 @@ async def _contribution_doc(node, contribution: Contribution) -> dict:
     raise HTTPException(404, f"contribution {contribution.id} is not indexed yet")
 
 
-@router.get("/contributions/{contribution_id}/versions")
+@router.get("/contributions/{contribution_id}/versions", summary="List Versions")
 async def get_versions(
     session: SessionDep, node: NodeDep, contribution_id: int, private_key: str | None = None
 ) -> list[dict]:
-    """The contribution's version chain (previous_id), oldest first: every
-    published version, plus this one."""
+    """The contribution's versions, oldest first: every published version, plus this one."""
     contribution = await _get_visible_contribution(session, node, contribution_id, private_key)
     return await versions(session, contribution)
 
 
-@router.get("/contributions/{contribution_id}/rows")
+@router.get("/contributions/{contribution_id}/rows", summary="Row Statistics")
 async def get_row_stats(
     session: SessionDep, node: NodeDep, contribution_id: int, private_key: str | None = None
 ) -> dict:
@@ -1702,7 +1711,7 @@ async def get_table_page(
     )
 
 
-@router.get("/contributions/{contribution_id}/tables/{table}/locate")
+@router.get("/contributions/{contribution_id}/tables/{table}/locate", summary="Locate Row In Table")
 async def locate_table_row(
     session: SessionDep,
     node: NodeDep,
@@ -1728,7 +1737,7 @@ async def locate_table_row(
     return {"row": await locate_row(node, contribution, table, parsed)}
 
 
-@router.get("/contributions/{contribution_id}/rows/{row_id}")
+@router.get("/contributions/{contribution_id}/rows/{row_id}", summary="Resolve Row Link")
 async def locate_contribution_row(
     session: SessionDep,
     node: NodeDep,
@@ -1758,8 +1767,9 @@ async def download_contribution(
     compress: downloads.Compression | None = None,
     original: bool = False,
 ) -> Response:
-    """The canonical file, prepared for download (fiesta.domain.download), or
-    byte for byte as stored with `original`; `compress` gzips or zips it."""
+    """The contribution's file as a `text/plain` attachment, prepared for download, or byte for
+    byte as stored with `original`. `compress` gzips or zips it. A private contribution needs
+    its `private_key`."""
     contribution = await _get_visible_contribution(session, node, contribution_id, private_key)
     if not contribution.filename:
         raise HTTPException(404, "this contribution has no file")
@@ -1767,11 +1777,12 @@ async def download_contribution(
     return downloads.file_response(served, compress)
 
 
-@router.get("/contributions/{contribution_id}/download/info")
+@router.get("/contributions/{contribution_id}/download/info", summary="Download Details")
 async def download_info(
     session: SessionDep, node: NodeDep, contribution_id: int, private_key: str | None = None
 ) -> dict:
-    """What /download serves: its name, size and sha256, and the stored file's."""
+    """What the download serves, without the bytes: its name, size and SHA-256, and those of the
+    file as stored."""
     contribution = await _get_visible_contribution(session, node, contribution_id, private_key)
     if not contribution.filename:
         raise HTTPException(404, "this contribution has no file")
@@ -1813,7 +1824,7 @@ def _cell(value) -> str:
     return str(value)
 
 
-@router.get("/search/{table}/download")
+@router.get("/search/{table}/download", summary="Download Search Results")
 async def download_results(
     session: SessionDep,
     node: NodeDep,

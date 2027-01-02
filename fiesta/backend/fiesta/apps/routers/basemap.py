@@ -35,7 +35,7 @@ from fastapi import APIRouter, Header, HTTPException, Response
 
 from fiesta.plates import PLATES_FILE, PROVINCES_FILE
 
-router = APIRouter(prefix="/basemap", tags=["basemap"])
+router = APIRouter(prefix="/basemap", tags=["Basemaps"])
 
 # Must match THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT / THUMBNAIL_POLAR_ROWS in
 # fiesta/frontend/src/components/map/basemap.ts.
@@ -177,7 +177,7 @@ async def _fetch_undersea() -> tuple[str, bytes]:
     return "application/json", json.dumps(collection, separators=(",", ":")).encode()
 
 
-@router.get("/undersea-features")
+@router.get("/undersea-features", summary="Undersea Feature Names")
 async def get_undersea_features() -> Response:
     """The IHO-IOC GEBCO Gazetteer of Undersea Feature Names as a GeoJSON `FeatureCollection`. Each
     feature has a `name` and a `kind` (`point`, `line` or `area`); areas are reduced to their
@@ -185,22 +185,20 @@ async def get_undersea_features() -> Response:
     return _response(await _cached("undersea-features", _fetch_undersea))
 
 
-@router.get("/plates")
+@router.get("/plates", summary="Tectonic Plates")
 async def get_plates(if_none_match: str | None = Header(default=None)) -> Response:
-    """The present-day tectonic plates as GeoJSON (fiesta/plates.py).
-
-    Revalidated on every use (`no-cache` with an ETag of the file's content,
-    304 while it is unchanged), never kept for a day like the fetched basemap
-    data: it changes with the code, and a browser holding an old copy drew the
-    old boundaries until it expired.
-    """
+    """Earth's present-day tectonic plates (Bird 2003, PB2002: 52 plates) as a GeoJSON
+    `FeatureCollection`, each with a `code` and `name`. Polygons are split at the antimeridian.
+    Served with an ETag and `no-cache`: a client revalidates on every use and gets a 304 while
+    the data is unchanged."""
     return _revalidated(PLATES_FILE, if_none_match)
 
 
-@router.get("/provinces")
+@router.get("/provinces", summary="Geologic Provinces")
 async def get_provinces(if_none_match: str | None = Header(default=None)) -> Response:
-    """The `plate_block` vocabulary's cratons, blocks and terranes as GeoJSON
-    (fiesta/plates.py), revalidated like the plates."""
+    """The cratons, blocks and terranes of the `plate_block` vocabulary that have a present-day
+    outline (Hasterok et al. 2022, CC-BY-4.0) as a GeoJSON `FeatureCollection`, each with a
+    `code`, `name` and `sources`. Revalidated like the plates."""
     return _revalidated(PROVINCES_FILE, if_none_match)
 
 
@@ -213,7 +211,7 @@ def _revalidated(path: Path, if_none_match: str | None) -> Response:
     return Response(body, media_type="application/geo+json", headers=headers)
 
 
-@router.get("/{name}")
+@router.get("/{name}", summary="Basemap Image")
 async def get_basemap(name: str) -> Response:
     """A basemap image for result thumbnails, as a plate carrée JPEG: `world` (Esri Ocean),
     `arctic` (its Arctic band) or `moon` (LROC WAC). Fetched from the upstream service once a

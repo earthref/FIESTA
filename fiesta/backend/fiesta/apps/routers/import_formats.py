@@ -24,7 +24,7 @@ from fiesta.services import import_formats
 from fiesta.services.import_formats import HEAD_BYTES, UploadedFile
 from fiesta.settings import get_settings
 
-router = APIRouter(prefix="/import-formats", tags=["import"])
+router = APIRouter(prefix="/import-formats", tags=["Import Formats"])
 
 #: The sniff request cap: up to a thousand base64 heads.
 SNIFF_LIMIT = 24 * 1024**2
@@ -81,7 +81,7 @@ async def list_import_formats(node: NodeDep) -> list[dict]:
     return import_formats.describe(node)
 
 
-@router.get("/{key}/example/{name}")
+@router.get("/{key}/example/{name}", summary="Get Example File")
 async def import_format_example(node: NodeDep, key: str, name: str) -> FileResponse:
     """One of a format's example files (its `example` list): small published
     files the upload page offers to try."""
@@ -106,6 +106,7 @@ def _sniff(node: NodeConfig, raw: bytes) -> dict:
             "content": {"application/json": {"schema": SniffIn.model_json_schema()}},
         }
     },
+    summary="Detect File Format",
 )
 async def sniff_import_formats(node: NodeDep, request: Request) -> dict:
     """Per file, the format most sure of it (`confidence` 0-1; the import
@@ -144,6 +145,7 @@ def _convert(node: NodeConfig, key: str, raw: bytes) -> dict:
             "content": {"application/json": {"schema": ConvertIn.model_json_schema()}},
         }
     },
+    summary="Convert Files",
 )
 async def convert_import_format(
     node: NodeDep, user: CurrentUser, key: str, request: Request

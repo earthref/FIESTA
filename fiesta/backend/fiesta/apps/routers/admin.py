@@ -25,7 +25,7 @@ from fiesta.security import hash_password
 from fiesta.services import node_config as svc
 from fiesta.settings import get_settings
 
-router = APIRouter(tags=["admin"])
+router = APIRouter(tags=["Administration"])
 
 
 # --- permissions --------------------------------------------------------------
@@ -211,7 +211,7 @@ async def create_user(payload: UserCreateIn, session: SessionDep, actor: SuperAd
     return AdminUserOut.from_db(user)
 
 
-@router.patch("/users/{user_id}")
+@router.patch("/users/{user_id}", summary="Update User")
 async def patch_user(user_id: int, payload: UserPatchIn, session: SessionDep, actor: SuperAdmin):
     """Change an account's fields, or replace its node-admin roles with `admin_nodes` (a list of
     node slugs). Super admins only. 404 for an unknown user; 409 when it would demote the last
@@ -353,9 +353,11 @@ async def _node_out(session, record: NodeRecord, detail: bool = False) -> dict:
     return out
 
 
-@router.get("/config")
+@router.get("/config", summary="Admin Settings")
 async def admin_config(user: AnyAdmin) -> dict:
-    """What the admin UI needs to know about this deployment."""
+    """What the admin pages need to know about this deployment: whether node configuration can be
+    edited here (`editing`), where a publication is written (`publish_to`: `none`, `files` or
+    `github`), and the caller's roles (`is_super_admin`, `admin_nodes`)."""
     settings = get_settings()
     return {
         "editing": svc.enabled(),
@@ -490,9 +492,10 @@ async def read_file(record: AdminNode, session: SessionDep, path: str, rev: str 
     }
 
 
-@router.get("/nodes/{slug}/settings")
+@router.get("/nodes/{slug}/settings", summary="Get Node Settings")
 async def read_settings(record: AdminNode, session: SessionDep, rev: str = "current"):
-    """The node YAML as JSON (for the settings form)."""
+    """The node's YAML parsed to JSON, at a revision (`rev`). The settings forms read this and save
+    through the draft settings PATCH."""
     revision = await _revision(session, record, rev)
     content = await svc.read_file(session, revision, f"{record.slug}.yaml")
     return {
@@ -514,7 +517,7 @@ def _draft_out(draft: NodeRevision) -> dict:
     return {"revision": draft.number, "lock_version": draft.lock_version}
 
 
-@router.put("/nodes/{slug}/draft/file")
+@router.put("/nodes/{slug}/draft/file", summary="Write Draft File")
 async def put_file(record: AdminNode, payload: FileIn, session: SessionDep, user: CurrentUser):
     """Write a file into the node's draft. JSON and YAML are checked for syntax. Send the
     `lock_version` last read so a concurrent edit is refused, not overwritten."""
@@ -533,7 +536,7 @@ async def put_file(record: AdminNode, payload: FileIn, session: SessionDep, user
     return _draft_out(draft)
 
 
-@router.delete("/nodes/{slug}/draft/file")
+@router.delete("/nodes/{slug}/draft/file", summary="Delete Draft File")
 async def delete_file(
     record: AdminNode,
     session: SessionDep,
@@ -555,10 +558,10 @@ class LogoIn(BaseModel):
     lock_version: int | None = None
 
 
-@router.put("/nodes/{slug}/draft/logo")
+@router.put("/nodes/{slug}/draft/logo", summary="Set Logo")
 async def put_logo(record: AdminNode, payload: LogoIn, session: SessionDep, user: CurrentUser):
-    """Upload the node logo: sanitized (fiesta.svg) into <slug>/assets/logo.svg,
-    with node.logo pointed at it."""
+    """Set the node's logo from SVG text. The SVG is sanitized and stored in the draft as the
+    node's `logo.svg`. 422 when it is not an acceptable SVG."""
     try:
         draft = await svc.put_logo(
             session, record, user, payload.content.encode(), payload.lock_version
@@ -579,11 +582,13 @@ class SettingsPatchIn(BaseModel):
     lock_version: int | None = None
 
 
-@router.patch("/nodes/{slug}/draft/settings")
+@router.patch("/nodes/{slug}/draft/settings", summary="Edit Node Settings")
 async def patch_settings(
     record: AdminNode, payload: SettingsPatchIn, session: SessionDep, user: CurrentUser
 ):
-    """Edit the node YAML field by field, keeping its comments and layout."""
+    """Edit the node's YAML in the draft field by field: `ops` is a list of `{path, value}`, where
+    `path` is the keys down to the field and a null `value` deletes it. The YAML's comments and
+    layout are kept."""
     try:
         draft = await svc.patch_settings(
             session, record, user, [op.model_dump() for op in payload.ops], payload.lock_version
@@ -624,10 +629,11 @@ async def discard_draft(record: AdminNode, session: SessionDep):
     await session.commit()
 
 
-@router.get("/nodes/{slug}/validate")
+@router.get("/nodes/{slug}/validate", summary="Validate Revision")
 async def validate(record: AdminNode, session: SessionDep, user: CurrentUser, rev: str = "current"):
-    """Load a revision exactly as the API would. Also lists the protected
-    settings it changes (which only a super admin can publish)."""
+    """Load a revision exactly as the API would and report `{ok, errors, protected_changes,
+    can_publish, changes}`. Protected settings are the ones only a super admin can publish a
+    change to."""
     revision = await _revision(session, record, rev)
     errors: list[str] = []
     try:
@@ -668,7 +674,7 @@ async def _write_to_repo(revision: NodeRevision) -> None:
         await publish_node_config.defer_async(revision_id=revision.id)
 
 
-@router.post("/nodes/{slug}/publish")
+@router.post("/nodes/{slug}/publish", summary="Publish Draft")
 async def publish(record: AdminNode, payload: PublishIn, session: SessionDep, user: CurrentUser):
     """Validate the node's draft and make it the served configuration, with an optional `message`
     for the history. Where the deployment publishes to a repository, the files are written there
@@ -686,9 +692,11 @@ async def publish(record: AdminNode, payload: PublishIn, session: SessionDep, us
     return await _node_out(session, record, detail=True)
 
 
-@router.post("/nodes/{slug}/revisions/{number}/write", status_code=202)
+@router.post(
+    "/nodes/{slug}/revisions/{number}/write", status_code=202, summary="Retry Repository Write"
+)
 async def retry_write(record: AdminNode, number: int, session: SessionDep):
-    """Write a published revision to the repository again (after a failure)."""
+    """Write a published revision to the repository again, after an earlier write failed."""
     revision = await _revision(session, record, str(number))
     if revision.id != record.published_revision_id:
         raise HTTPException(409, "only the published revision is written to the repository")

@@ -15,7 +15,7 @@ from fiesta.apps.deps import CurrentUser, NodeDep, OptionalUser, SessionDep
 from fiesta.db.models import SavedSearch, SearchUse
 from fiesta.services.searches import SearchState, StateTooLarge, canonical, check_size, search_id
 
-router = APIRouter(prefix="/searches", tags=["searches"])
+router = APIRouter(prefix="/searches", tags=["Saved Searches"])
 
 PathName = Field(None, max_length=64)
 
@@ -110,7 +110,7 @@ class UsageOut(BaseModel):
     top: list[UsageSearch]
 
 
-@router.get("/usage")
+@router.get("/usage", summary="Saved Search Usage")
 async def search_usage(
     node: NodeDep,
     session: SessionDep,
@@ -118,7 +118,9 @@ async def search_usage(
     days: int = Query(30, ge=1, le=3650),
     limit: int = Query(50, ge=1, le=500),
 ) -> UsageOut:
-    """What the node's searches were used for over the last `days` (node admins)."""
+    """How the node's saved searches were used over the last `days` (default 30): totals of uses,
+    searches and users, the levels and views they were opened at, the search fields used, and
+    the `limit` most used searches. Node admins only."""
     if not user.is_node_admin(node.node.slug):
         raise HTTPException(403, "node admins only")
     since = datetime.now(UTC) - timedelta(days=days)
@@ -203,7 +205,7 @@ async def search_usage(
     )
 
 
-@router.get("/{sid}")
+@router.get("/{sid}", summary="Open Saved Search")
 async def open_search(
     sid: uuid.UUID,
     session: SessionDep,

@@ -167,6 +167,7 @@ async def test_v1_lives_outside_the_v2_schema(app, client):
     assert yaml.status_code == 200 and yaml.text.startswith("openapi: 3.0.1")
     assert "/v1/{repository}/private/search/{table}" in yaml.text
     assert "version: '1.3.2'" in yaml.text and "published_since" in yaml.text
+    assert "[Version 2](../v2/docs)" in yaml.text  # each version's description links the other
     assert (await client.get("/openapi.yaml")).text == yaml.text
     scalar = await client.get("/v1/docs")
     assert scalar.status_code == 200 and scalar.headers["content-type"].startswith("text/html")
@@ -174,6 +175,15 @@ async def test_v1_lives_outside_the_v2_schema(app, client):
     for path in ("/v1", "/v1/", "/v1/index.html"):
         page = await client.get(path)
         assert page.status_code == 200 and "/v1/openapi.yaml" in page.text, path
+    # Groups are title case, each described, and every plugin route is in "Plugins",
+    # titled with its plugin.
+    schema = app.openapi()
+    assert all(t["name"][0].isupper() and t["description"] for t in schema["tags"])
+    operations = [o for methods in schema["paths"].values() for o in methods.values()]
+    assert {tag for o in operations for tag in o["tags"]} <= {t["name"] for t in schema["tags"]}
+    plugins = [o for o in operations if o["tags"] == ["Plugins"]]
+    assert plugins and all(": " in o["summary"] for o in plugins)
+    assert all(o.get("description") for o in operations)
     root = await client.get("/")
     assert root.status_code in (302, 307) and root.headers["location"] == "/v1"
     # /v2 has the same Scalar renderer over its generated schema.
@@ -181,7 +191,7 @@ async def test_v1_lives_outside_the_v2_schema(app, client):
     assert v2.status_code == 200 and 'data-url="openapi.json"' in v2.text
     assert "@scalar/api-reference" in v2.text and "/v2/docs" not in app.openapi()["paths"]
     assert (
-        app.openapi()["tags"][0]["name"] == "health"
+        app.openapi()["tags"][0]["name"] == "Health"
         and "/v1/docs" in app.openapi()["info"]["description"]
     )
 

@@ -13,8 +13,11 @@ resolved per request by `NodeDep`; an unknown repository is a 404. Every
 node-scoped router is mounted once and serves all enabled nodes.
 
 Interactive docs live at `/v2/docs` (a Scalar page, `fiesta/apps/v2_docs.html`, as `/v1/docs` is
-for the legacy contract); the schema at `/v2/openapi.json`. The sidebar order and the
-tag descriptions are `TAGS` in `fiesta/apps/api.py`.
+for the legacy contract); the schema at `/v2/openapi.json`. The groups (OpenAPI tags, in
+title case), their order and their descriptions are `TAGS` in `fiesta/apps/api.py`; every
+plugin's routes are in one "Plugins" group, each operation titled with its plugin. An
+operation's title is its route's `summary=` (else its function name) and its description is
+the handler's docstring, so write both for a reader of the docs page.
 
 ## API versions
 
@@ -1009,8 +1012,9 @@ search is current. Publishing validates the exact current revision. See
 `/v1/...` is the API that `old-backend` served at api.earthref.org, ported onto
 FIESTA's Postgres-owned contributions, revision service and search projection
 (`fiesta/backend/fiesta/apps/routers/v1.py`). Its own OpenAPI document — the one the
-legacy service published, version 1.3.2 (`../FIESTA-API/src/public/v1/openapi.yaml`)
-— is served unchanged at `/v1/openapi.yaml` (ReDoc at `/v1`, Scalar at
+legacy service published, version 1.3.2 (`../FIESTA-API/src/public/v1/openapi.yaml`),
+with one addition, a "Versions" paragraph linking to `/v2/docs` (the `/v2` description
+links back) — is served at `/v1/openapi.yaml` (ReDoc at `/v1`, Scalar at
 `/v1/docs`); nothing under `/v1` appears in `/v2/openapi.json`. It only ever served
 MagIC and is tested against MagIC, though `{repository}` resolves any enabled
 node key or slug. The surface is frozen: new behaviour goes into `/v2`.

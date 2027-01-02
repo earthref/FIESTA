@@ -23,7 +23,7 @@ from fiesta.apps.deps import OptionalUser
 from fiesta.settings import get_settings
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/contact", tags=["contact"])
+router = APIRouter(prefix="/contact", tags=["Contact"])
 
 MAX_SCREENSHOT_BYTES = 6 * 1024 * 1024
 PER_SENDER = 5  # messages per sender per WINDOW
@@ -71,9 +71,10 @@ async def deliver(message: EmailMessage) -> None:
     await aiosmtplib.send(message, hostname=settings.smtp_host, port=settings.smtp_port, timeout=30)
 
 
-@router.post("", status_code=202)
+@router.post("", status_code=202, summary="Send Message")
 async def contact(payload: ContactIn, request: Request, user: OptionalUser) -> dict:
-    """Email the message (and screenshot) to the EarthRef webmaster."""
+    """Email a message, with an optional screenshot, to the EarthRef webmaster, with the sender as
+    Reply-To. Open to anyone, signed in or not."""
     if payload.website:  # a bot: answer as if sent
         logger.info("contact form honeypot filled; dropped")
         return {"sent": True}

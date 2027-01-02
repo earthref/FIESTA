@@ -9,6 +9,11 @@ info:
     The Framework for Integrated Earth Science and Technology Applications (FIESTA) project is creating the tools to easily customize and manage these geoscience repositories and
     the FIESTA API is a core component of that solution.
 
+    # Versions
+
+    This is version 1 of the API, which serves the MagIC repository. [Version 2](../v2/docs) serves every EarthRef.org repository, with structured search,
+    downloads and the private workspace's full workflow, and is where new features are added. Version 1 remains available unchanged.
+
     # Authentication
 
     The API is served over HTTPS thereby making HTTP Basic Authentication secure.

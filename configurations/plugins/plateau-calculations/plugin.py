@@ -489,7 +489,7 @@ class PlateauPlugin(FiestaPlugin):
     def build_router(self) -> APIRouter:
         router = APIRouter()
 
-        @router.get("/contributions/{contribution_id}")
+        @router.get("/contributions/{contribution_id}", summary="Experiments And Ages")
         async def get_argon(
             session: SessionDep,
             node: NodeDep,

@@ -18,7 +18,7 @@ from fiesta.nodeconfig import NodeConfig
 from fiesta.services.upgrades import detect, upgrade_parsed, upgraded_text
 from fiesta.settings import get_settings
 
-router = APIRouter(tags=["upgrade"])
+router = APIRouter(tags=["Upgrade"])
 
 
 async def read_capped(request: Request, limit: int) -> bytes:
@@ -100,6 +100,7 @@ def _upgrade(node: NodeConfig, raw: bytes) -> dict:
             "content": {"application/json": {"schema": UpgradeIn.model_json_schema()}},
         }
     },
+    summary="Upgrade Contribution Text",
 )
 async def upgrade_text(node: NodeDep, user: CurrentUser, request: Request) -> dict:
     """The text (an `UpgradeIn`) upgraded to the node's latest data model with
